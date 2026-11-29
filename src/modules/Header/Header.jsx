@@ -257,12 +257,15 @@ export const HeaderDashboard = ({ saved, mode, onSaveChanges, session, onWriteCh
     const [urlImage, setUrlImage] = useState(null)
     const [name, setName] = useState(null)
     // Botones por plan. Contador de pases: solo con invitados (Lite y PRO; no
-    // Paperless ni free). Créditos, candado de acceso, mensajes de WhatsApp y
-    // lector de pases: exclusivos de PRO. Mientras carga el plan no se
+    // Paperless ni free). Candado de acceso: PRO y Paperless. Créditos,
+    // mensajes de WhatsApp y lector de pases: exclusivos de PRO. Mientras carga el plan no se
     // enseñan los de PRO, para no hacerlos aparecer y desaparecer en un Lite.
     const [invPlan, setInvPlan] = useState(null)
     const conInvitados = invPlan !== 'paperless' && invPlan !== 'free'
     const esPro = invPlan === 'pro'
+    // Candado de acceso (privada / pública): PRO y también Paperless, que se
+    // comparte por link y a veces se quiere abierta para cualquiera.
+    const puedeCambiarAcceso = esPro || invPlan === 'paperless'
 
     // Pending info — DB values (for badge count)
     const [invOwners, setInvOwners] = useState([])
@@ -754,7 +757,7 @@ export const HeaderDashboard = ({ saved, mode, onSaveChanges, session, onWriteCh
             )}
             {/* Candado de privacidad: en pantallas angostas (iPad vertical) no
                 cabe en la barra y vive aquí. */}
-            {invType != null && esPro && menuItem(
+            {invType != null && puedeCambiarAcceso && menuItem(
                 isPublic ? <LockOpen size={16} /> : <Lock size={16} />,
                 t(isPublic ? 'dashboard_header.menu_access_public' : 'dashboard_header.menu_access_private'),
                 toggleAccess
@@ -872,7 +875,7 @@ export const HeaderDashboard = ({ saved, mode, onSaveChanges, session, onWriteCh
                         {/* Idioma que se edita (editor de escritorio). */}
                         {languagePicker}
 
-                        {!inMenu && invType != null && esPro && (
+                        {!inMenu && invType != null && puedeCambiarAcceso && (
                             <Tooltip title={t(isPublic ? 'dashboard_header.access_public_hint' : 'dashboard_header.access_private_hint')}>
                                 <button
                                     type="button"
