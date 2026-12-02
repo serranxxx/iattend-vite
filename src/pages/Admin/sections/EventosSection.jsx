@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Dropdown, Input, InputNumber, Select, message } from 'antd'
-import { ArrowUpRight, Check, ChevronDown, Copy, Link2, Minus, MoreHorizontal, Phone, Plus, UserCog, UserMinus } from 'lucide-react'
+import { ArrowUpRight, Check, ChevronDown, Copy, Link2, Pencil, Minus, MoreHorizontal, Phone, Plus, UserCog, UserMinus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import axios from 'axios'
 import dayjs from 'dayjs'
@@ -12,6 +12,7 @@ import { AdminModal } from '../AdminModal'
 import { actualizarCreditosAdmin, asignarPlannerAdmin, sumarCreditosPopAdmin } from '../catalogoAdminApi'
 import { EventosCalendario } from './EventosCalendario'
 import { EventosSecundarios } from './EventosSecundarios'
+import { EditarInvitacion } from './EditarInvitacion'
 import { clasificarSide } from './useSideEventsAdmin'
 import { EnTopbarFiltros, Segmentado } from '../AdminTopbar'
 import styles from './EventosSection.module.css'
@@ -100,6 +101,9 @@ export const EventosSection = ({ tab: tabDeTopbar, newInvitations, profiles, ref
     const [asignando, setAsignando] = useState(null)
     const [plannerElegido, setPlannerElegido] = useState(null)
     const [guardandoPlanner, setGuardandoPlanner] = useState(false)
+
+    // "Editar información": panel lateral con todas las columnas de la invitación.
+    const [editando, setEditando] = useState(null)
 
     const planners = useMemo(
         () => (profiles ?? [])
@@ -414,6 +418,9 @@ export const EventosSection = ({ tab: tabDeTopbar, newInvitations, profiles, ref
             >
                 <ArrowUpRight size={14} /> Acceder evento
             </Link>
+            <button type='button' className={styles.popupItem} onClick={() => setEditando(record)}>
+                <Pencil size={14} /> Editar información
+            </button>
             <button type='button' className={styles.popupItem} onClick={() => copyToClipboard(record.id)}>
                 <Copy size={14} /> Copiar ID
             </button>
@@ -740,6 +747,13 @@ export const EventosSection = ({ tab: tabDeTopbar, newInvitations, profiles, ref
                 )}
             </div>
             )}
+
+            <EditarInvitacion
+                invitation={editando}
+                profiles={profiles}
+                onClose={() => setEditando(null)}
+                onGuardado={refreshEventos}
+            />
 
             <AdminModal open={Boolean(abierto)} onClose={() => setAbierto(null)} width={420}>
                 {abierto && tarjetaEvento(abierto)}

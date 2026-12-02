@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { message } from 'antd'
-import { CloudUpload, FileText, Images, MousePointerClick, Palette, PenLine, Shapes, SlidersHorizontal, Ticket, WandSparkles } from 'lucide-react'
+import { CloudUpload, FileText, Images, Link2, MousePointerClick, Palette, PenLine, Shapes, SlidersHorizontal, Ticket, WandSparkles } from 'lucide-react'
 import ReactHost from '../../../../components/Host/ReactHost'
 import { EditCanvas } from './EditCanvas'
 import { EditorShell } from '../../../Editor/EditorShell'
@@ -16,6 +16,7 @@ import { UploadsPanel } from './UploadsPanel'
 import { ElementsPanel } from './LayerPanels'
 import { AiTextPanel } from './AiTextPanel'
 import { WalletPanelInvitacion } from './WalletPanelInvitacion'
+import { LinkPanelInvitacion } from './LinkPanelInvitacion'
 import { PdfToolPanel } from '../../Pdf/PdfToolPanel'
 import { BotonesPanel } from '../../Pdf/BotonesPanel'
 import { PdfBar } from '../../Pdf/PdfBar'
@@ -58,23 +59,27 @@ import { addLayerItem, countStickers, MAX_STICKERS, stickerItem, uploadStickers 
 // o Elementos → Texto (Lia); los pickers de imagen abren Subidos en modo
 // "elegir" (mediaRequest); `parent` es el
 // botón del riel que se ve encendido mientras están abiertos.
+// `grupo`: el riel los agrupa con su etiqueta (EditorShell): Diseño (cómo se
+// ve), Recursos (lo que se agrega) y Gestión (cómo llega y el pase).
 const TOOLS = [
-    { id: 'design', icon: Palette, Panel: DesignPanel },
-    { id: 'elements', icon: Shapes, Panel: ElementsPanel },
-    { id: 'photos', icon: Images, Panel: PhotosPanel },
+    { id: 'design', icon: Palette, Panel: DesignPanel, grupo: 'diseno' },
     // Dibujar a mano sobre la pieza, igual que en un Pop (solo escritorio):
     // abre el modo dibujo a pantalla completa; cada trazo es un elemento
     // "Dibujo" de la sección donde empieza (decorations.<sección>).
-    { id: 'draw', icon: PenLine, Panel: null },
-    { id: 'uploads', icon: CloudUpload, Panel: UploadsPanel },
-    // Simulador del pase de Apple Wallet de los invitados (foto, título, lugar principal).
-    { id: 'wallet', icon: Ticket, Panel: WalletPanelInvitacion },
+    { id: 'draw', icon: PenLine, Panel: null, grupo: 'diseno' },
     // Invitación en PDF: cambia el editor por EditorPdf (BuildPage). docs/invitacion-pdf.md
-    { id: 'pdf', icon: FileText, Panel: PdfToolPanel },
+    { id: 'pdf', icon: FileText, Panel: PdfToolPanel, grupo: 'diseno' },
     // Solo con la invitación en PDF: botones con link encima del PDF, como
     // stickers (decorations.pdf, kind 'boton'). Pdf/BotonesPanel.jsx.
-    // `destacado`: en el riel siempre se ve como activo, para que se note.
-    { id: 'buttons', icon: MousePointerClick, Panel: BotonesPanel, soloPdf: true, destacado: true },
+    { id: 'buttons', icon: MousePointerClick, Panel: BotonesPanel, soloPdf: true, grupo: 'diseno' },
+    { id: 'elements', icon: Shapes, Panel: ElementsPanel, grupo: 'recursos' },
+    { id: 'photos', icon: Images, Panel: PhotosPanel, grupo: 'recursos' },
+    { id: 'uploads', icon: CloudUpload, Panel: UploadsPanel, grupo: 'recursos' },
+    // Cómo llega por WhatsApp y qué imagen lleva el link (como en los Pops);
+    // en PDF, también el nombre y la fecha del evento. LinkPanelInvitacion.jsx.
+    { id: 'link', icon: Link2, Panel: LinkPanelInvitacion, grupo: 'gestion' },
+    // Simulador del pase de Apple Wallet de los invitados (foto, título, lugar principal).
+    { id: 'wallet', icon: Ticket, Panel: WalletPanelInvitacion, grupo: 'gestion' },
     { id: 'ai', icon: WandSparkles, Panel: AiTextPanel, hidden: true, parent: 'elements' },
 ]
 
@@ -734,7 +739,7 @@ export const EditorWorkspace = ({
                 tools={herramientas.filter((x) => x.id !== 'draw').map((x) => ({ ...x, title: t(`build_editor.tool_${x.id}`) }))}
                 // Diseño a media pantalla (la pieza se ve arriba); Elementos,
                 // Fotos, Subidos y Lia a pantalla completa; el pase en modal.
-                modos={{ design: 0.5, elements: 1, photos: 1, uploads: 1, ai: 1, wallet: 'modal', pdf: 'modal', buttons: 0.5 }}
+                modos={{ design: 0.5, elements: 1, photos: 1, uploads: 1, ai: 1, wallet: 'modal', link: 'modal', pdf: 'modal', buttons: 0.5 }}
                 activeTool={activeTool}
                 toolOpen={toolOpen}
                 onPickTool={pickTool}
@@ -796,8 +801,8 @@ export const EditorWorkspace = ({
             tools={herramientas.map((x) => (
                 // Con los Controles del invitado abiertos, el panel Diseño se llama así.
                 x.id === 'design' && enPdf && estiloAbierto
-                    ? { ...x, icon: SlidersHorizontal, title: t('pdf_estilo.titulo'), hint: t('pdf_estilo.sub_auto') }
-                    : { ...x, title: t(`build_editor.tool_${x.id}`), hint: t(`build_editor.tool_${x.id}_hint`) }
+                    ? { ...x, icon: SlidersHorizontal, title: t('pdf_estilo.titulo'), hint: t('pdf_estilo.sub_auto'), grupoTitulo: t('build_editor.grupo_diseno') }
+                    : { ...x, title: t(`build_editor.tool_${x.id}`), hint: t(`build_editor.tool_${x.id}_hint`), grupoTitulo: x.grupo ? t(`build_editor.grupo_${x.grupo}`) : undefined }
             ))}
             activeTool={activeTool}
             toolOpen={toolOpen}

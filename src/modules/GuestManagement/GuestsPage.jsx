@@ -43,6 +43,7 @@ import { useLia } from '../../context/LiaContext';
 import { useDashboardRealtime } from '../../context/DashboardRealtimeContext';
 import { POPULAR_LANGUAGES, flagForLanguage } from '../../helpers/services/languageFlags';
 import { formatAbsoluteDateEs } from '../../helpers/assets/eventDateTime';
+import { imagenDelLink } from '../../helpers/invitation/portadaInvitacion';
 import './guests-redesign.css';
 
 const { useBreakpoint } = Grid;
@@ -169,7 +170,12 @@ export default function GuestsPage() {
     const [url_image, setUrl_image] = useState(null)
     // Encabezado de las plantillas de WhatsApp (invitación): la imagen del link
     // o la portada; con portada de video, su primer cuadro (Meta no acepta video).
-    const imagenEncabezado = useImagenEncabezado(url_image, invitation?.cover?.image?.prod, id)
+    // Imagen del link (helpers/invitation/portadaInvitacion.js): la elegida
+    // en el editor, la 1ª página de un PDF, url_image o la portada.
+    const imagenEncabezado = useImagenEncabezado(imagenDelLink(invitation, url_image), invitation?.cover?.image?.prod, id)
+    // ¿Hay de dónde sacar la imagen? (si no, no es "preparando": falta).
+    const prodPortada = invitation?.cover?.image?.prod
+    const hayImagenEncabezado = Boolean(imagenDelLink(invitation, url_image) || (Array.isArray(prodPortada) ? prodPortada.find(Boolean) : prodPortada))
     const [plan, setPlan] = useState(null)
     const [invLabel, setInvLabel] = useState(null)
     const [invPhone, setInvPhone] = useState(null)
@@ -898,6 +904,14 @@ export default function GuestsPage() {
         </div>
     )
 
+    // {{1}} de invitation_retry: "Irasema y David - 20 May 2026" (sin fecha,
+    // solo el título). Meta no acepta saltos de línea en una variable.
+    const textoPlantilla = () => {
+        const titulo = String(invitation?.cover?.title?.text?.value ?? '').trim()
+        const fecha = invitation?.cover?.date?.value ? formatAbsoluteDate(invitation.cover.date.value) : ''
+        return [titulo, fecha].filter(Boolean).join(' - ').replace(/[\n\r\t]+/g, ' ').replace(/ {2,}/g, ' ')
+    }
+
     const onSedingInvitation = async (guest, retry, lang = 'es') => {
         if (hasPendingInfo) {
             message.warning('Completa la información pendiente de tu invitación antes de enviar.')
@@ -906,6 +920,11 @@ export default function GuestsPage() {
 
         if (!invitation?.cover?.title?.text?.value?.trim()) {
             message.warning(t('guests.warning_no_title'))
+            return
+        }
+        // La imagen del encabezado se está preparando (video o WebP → JPG).
+        if (!imagenEncabezado) {
+            message.info(t(hayImagenEncabezado ? 'guests.header_image_preparing' : 'guests.header_image_missing'))
             return
         }
 
@@ -920,13 +939,12 @@ export default function GuestsPage() {
                 messaging_product: "whatsapp",
                 to: guest.phone_number.replace(/^\+/, ""),
                 type: "template",
-                // Tres variantes sobre el mismo endpoint/registro:
-                //  - retry → invitation_retry (utility, body solo con el título)
-                //  - con rsvp_deadline → invitation_deadline (igual que v2 + {{3}}
-                //    con la fecha límite, mismo formato que los reminders)
-                //  - sin fecha → invitation_v2
+                // Plantilla utility para todo envío de la invitación (también
+                // el reenvío): invitation_retry, con portada y una sola
+                // variable = "Título - fecha". Ya no se usan invitation_v2 /
+                // invitation_deadline (marketing).
                 template: {
-                    name: retry ? "invitation_retry" : rsvpDeadline ? "invitation_deadline" : "invitation_v2",
+                    name: "invitation_retry",
                     language: {
                         code: "es_MX",
                     },
@@ -944,29 +962,7 @@ export default function GuestsPage() {
                         },
                         {
                             type: "body",
-                            parameters: retry
-                                ? [
-                                    {
-                                        type: "text",
-                                        text: invitation.cover.title.text.value,
-                                    },
-                                ]
-                                : [
-                                    {
-                                        type: "text",
-                                        text: `${invitation.cover.title.text.value} - ${formatAbsoluteDate(invitation.cover.date.value)}`,
-                                    },
-                                    {
-                                        type: "text",
-                                        text: guest.name,
-                                    },
-                                    // invitation_deadline agrega {{3}}: la fecha límite,
-                                    // mismo formato que los reminders
-                                    ...(rsvpDeadline ? [{
-                                        type: "text",
-                                        text: formatAbsoluteDateEs(rsvpDeadline),
-                                    }] : []),
-                                ],
+                            parameters: [{ type: "text", text: textoPlantilla() }],
                         },
                         {
                             type: "button",
@@ -1510,15 +1506,14 @@ export default function GuestsPage() {
         setBulkSelected(new Set())
     }
 
-    // Payload de Graph API para el envío inicial (misma lógica de templates que
-    // onSedingInvitation: con rsvp_deadline → invitation_deadline, sin fecha →
-    // invitation_v2). Duplicado a propósito: el flujo individual no se toca.
+    // Payload de Graph API para el envío por lote: la misma plantilla utility
+    // que onSedingInvitation (invitation_retry, "Título - fecha").
     const buildInvitationTemplatePayload = (guest, lang = 'es') => ({
         messaging_product: "whatsapp",
         to: guest.phone_number.replace(/^\+/, ""),
         type: "template",
         template: {
-            name: rsvpDeadline ? "invitation_deadline" : "invitation_v2",
+            name: "invitation_retry",
             language: { code: "es_MX" },
             components: [
                 {
@@ -1529,11 +1524,7 @@ export default function GuestsPage() {
                 },
                 {
                     type: "body",
-                    parameters: [
-                        { type: "text", text: `${invitation.cover.title.text.value} - ${formatAbsoluteDate(invitation.cover.date.value)}` },
-                        { type: "text", text: guest.name },
-                        ...(rsvpDeadline ? [{ type: "text", text: formatAbsoluteDateEs(rsvpDeadline) }] : []),
-                    ],
+                    parameters: [{ type: "text", text: textoPlantilla() }],
                 },
                 {
                     type: "button",
@@ -1583,6 +1574,11 @@ export default function GuestsPage() {
         }
         if (!invitation?.cover?.title?.text?.value?.trim()) {
             message.warning(t('guests.warning_no_title'))
+            return
+        }
+        // La imagen del encabezado se está preparando (video o WebP → JPG).
+        if (!imagenEncabezado) {
+            message.info(t(hayImagenEncabezado ? 'guests.header_image_preparing' : 'guests.header_image_missing'))
             return
         }
         const targets = bulkEligibleGuests
@@ -2521,7 +2517,7 @@ export default function GuestsPage() {
             name={name}
             rsvpDeadline={rsvpDeadline}
             eventDate={eventDate}
-            urlImage={url_image}
+            urlImage={imagenDelLink(invitation, url_image)}
             onSaveRsvpDeadline={onSaveRsvpDeadline}
             rsvpDisabledDate={rsvpDisabledDate}
             plan={plan}

@@ -64,7 +64,7 @@ Con el botón **Copiar link** (`iattend.events/save-the-date/…`). El organizad
 | Límite | Valor |
 |---|---|
 | Imagen | Hasta 5 MB (se comprime a ~1 MB) |
-| Video | Hasta 25 MB y 5 segundos |
+| Video | Hasta 25 MB y 10 segundos |
 | Audio | Hasta 8 MB |
 | Cantidad de imágenes del carrusel | Sin tope |
 | Espacio | Los archivos cuentan para el espacio del evento (10 MB de base) |

@@ -4,8 +4,9 @@ import { Button, Dropdown, message } from 'antd'
 import { ArrowUp, ChevronLeft, Copy, Forward, Link2, Share2, SquareArrowUpRight } from 'lucide-react'
 import { StorageImages } from '../ImagesStorage/StorageImages'
 import { useTranslation } from 'react-i18next'
+import { CompartirContenido } from '../../modules/SideEvents/CompartirPop'
 
-export const CustomLink = ({ isSmall, backuImage, isHeader, urlImage, url, id, handleImage, name, label, buttonText, maxHeight = 25, icon: iconOverride, setupRequired, onSetupNeeded }) => {
+export const CustomLink = ({ isSmall, backuImage, isHeader, urlImage, url, id, handleImage, name, label, buttonText, maxHeight = 25, icon: iconOverride, setupRequired, onSetupNeeded, compartir = false }) => {
 
     const { t } = useTranslation()
     const [isMobile, setIsMobile] = useState(false)
@@ -73,7 +74,13 @@ export const CustomLink = ({ isSmall, backuImage, isHeader, urlImage, url, id, h
             arrow
             placement='bottomRight'
             trigger={['click']}
-            popupRender={() => setupRequired ? setupPopup : (
+            // `compartir` (invitación, header): el mismo "Compartir" de los Pops
+            // (CompartirContenido): imagen del link con su QR y Copiar link.
+            popupRender={() => setupRequired ? setupPopup : compartir ? (
+                <div style={{ background: '#fff', borderRadius: 32, padding: 18, boxShadow: '0 12px 40px rgba(12, 23, 27, 0.18)' }}>
+                    <CompartirContenido url={url} imagen={urlImage ?? (typeof backuImage === 'string' ? backuImage : null)} current={{ name }} />
+                </div>
+            ) : (
                 <div className='custom_link_cont'>
                     <div className='custom_link'>
                         <div className='custom_title'>
@@ -95,7 +102,7 @@ export const CustomLink = ({ isSmall, backuImage, isHeader, urlImage, url, id, h
                             <div className='message_cont'>
                                 <div className='message_image_cont'>
                                     <img className='message_image' src={urlImage ?? backuImage} alt='' />
-                                    <StorageImages invitationID={id} handleImage={handleImage} type={'side-events'} absolute={true} small={true} />
+                                    {handleImage && <StorageImages invitationID={id} handleImage={handleImage} type={'side-events'} absolute={true} small={true} />}
                                 </div>
 
                                 <div className='message_info_cont'>

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Tooltip } from 'antd'
-import { ChevronLeft, CircleCheck, CircleDashed, CircleHelp, Laptop, Layers, PanelRightClose, PenLine, Redo2, RotateCcwSquare, Scan, Smartphone, Tablet, Undo2 } from 'lucide-react'
+import { ChevronLeft, CircleCheck, PanelLeft, CircleDashed, CircleHelp, Laptop, Layers, PanelRightClose, PenLine, Redo2, RotateCcwSquare, Scan, Smartphone, Tablet, Undo2 } from 'lucide-react'
 import { DevicePreview } from '../Invitation/Build/PageSections/DevicePreview'
 import { DEVICE_SIZES } from '../Invitation/Build/PageSections/deviceSizes'
 import { MediaSiderContext } from '../../components/ImagesStorage/MediaSiderContext'
@@ -134,6 +134,11 @@ const useKeyboardLift = () => {
 // Ancho de `lateral` en el modo inmersivo (la paleta de dibujo).
 const LATERAL_W = 112
 
+
+// Ancho del riel (px): plegado (solo íconos) y abierto (con nombres, solo el agrupado).
+const RIEL_CERRADO = 57
+const RIEL_ABIERTO = 216
+
 export const EditorShell = ({
     className,
     topOffset = 60,
@@ -212,7 +217,20 @@ export const EditorShell = ({
         try { localStorage.setItem('iattend_capas_ocultas', v ? '1' : '0') } catch { /* sin almacenamiento */ }
     }
     const hideLayers = panelOpen && vp.w < 1100
-    const padL = withColumn ? 40 : panelOpen ? 405 : 96
+    // Riel agrupado (herramientas con `grupo`, la invitación): se abre con
+    // nombres y etiquetas de grupo ("Herramientas") o se pliega a íconos; se
+    // recuerda en localStorage. Abierto, la pieza deja su ancho de más.
+    const agrupado = tools.some((x) => x.grupo)
+    const [rielAbierto, setRielAbierto] = useState(() => {
+        try { return localStorage.getItem('iattend_riel_abierto') !== '0' } catch { return true }
+    })
+    const alternarRiel = () => setRielAbierto((v) => {
+        try { localStorage.setItem('iattend_riel_abierto', v ? '0' : '1') } catch { /* sin almacenamiento */ }
+        return !v
+    })
+    const rielExpandido = agrupado && rielAbierto
+    const extraRiel = rielExpandido ? RIEL_ABIERTO - RIEL_CERRADO : 0
+    const padL = withColumn ? 40 : (panelOpen ? 405 : 96) + extraRiel
     const padR = withColumn ? columnWidth + 40 : inmersivo ? 96 + LATERAL_W : panelOpen && showLayers && !capasOcultas ? (hideLayers ? 150 : 248) : 96
     // `ajustar` (muestrario, mucho más grande que la pieza) baja del zoom mínimo para caber completo.
     const fitScale = clamp(Math.min((vp.w - padL - padR) / (card.w + 20), (vp.h - 150) / card.h), ajustar ? 0.2 : ZOOM_MIN, 1)
@@ -444,11 +462,32 @@ export const EditorShell = ({
                 herramienta sin salir primero; el panel no se abre. */}
             {!withColumn && (
                 <div className={ws.left} data-live={live || undefined} data-entrada={volviendo || undefined} data-edit-keep data-editor-left>
-                    <div className={ws.rail}>
-                        {tools.filter((item) => !item.hidden).map((item) => (
-                            <div key={item.id} className={ws.railItem}>
-                                {/* `item.aviso` (texto): punto rojo en el ícono y el motivo en el tooltip. */}
-                                <Tooltip title={item.aviso ? `${item.title} · ${item.aviso}` : item.title} placement="right">
+                    <div className={ws.rail} data-agrupado={agrupado || undefined} data-abierto={rielExpandido || undefined}>
+                        {/* Riel agrupado: "Herramientas" y el botón para abrir / plegar. */}
+                        {agrupado && (
+                            <div className={ws.railCabeza}>
+                                <span className={ws.railCabezaTitulo}>{t('build_editor.tools_title')}</span>
+                                <Tooltip title={rielExpandido ? undefined : t('build_editor.tools_expand')} placement="right">
+                                    <button type="button" className={ws.railAlternar} onClick={alternarRiel} aria-expanded={rielExpandido} aria-label={t(rielExpandido ? 'build_editor.tools_collapse' : 'build_editor.tools_expand')}>
+                                        <PanelLeft size={18} />
+                                    </button>
+                                </Tooltip>
+                            </div>
+                        )}
+                        {tools.filter((item) => !item.hidden).map((item, i, visibles) => (
+                            <Fragment key={item.id}>
+                            {/* `item.grupo` / `item.grupoTitulo` (opcional): al empezar un
+                                grupo, una línea (si no es el primero) y su etiqueta, que
+                                solo se ve con el riel abierto. */}
+                            {item.grupo && item.grupo !== visibles[i - 1]?.grupo && (
+                                <div className={ws.railGrupo} data-primero={i === 0 || undefined}>
+                                    <span className={ws.railGrupoTitulo}>{item.grupoTitulo}</span>
+                                </div>
+                            )}
+                            <div className={ws.railItem}>
+                                {/* `item.aviso` (texto): punto rojo en el ícono y el motivo en el tooltip.
+                                    Con el riel abierto el nombre ya se ve: sin tooltip. */}
+                                <Tooltip title={rielExpandido && !item.aviso ? undefined : item.aviso ? `${item.title} · ${item.aviso}` : item.title} placement="right">
                                     <button
                                         type="button"
                                         className={ws.railButton}
@@ -458,11 +497,13 @@ export const EditorShell = ({
                                         onClick={() => { panelColor?.onClose(); setToque((n) => n + 1); onPickTool(item.id) }}
                                     >
                                         <item.icon size={20} />
+                                        {agrupado && <span className={ws.railTexto}>{item.title}</span>}
                                         {item.aviso && <span className={ws.railAviso} aria-hidden />}
                                         {!item.aviso && item.plus && <span className={ws.railPlus} aria-hidden />}
                                     </button>
                                 </Tooltip>
                             </div>
+                            </Fragment>
                         ))}
                         {railPie}
                     </div>
@@ -536,7 +577,7 @@ export const EditorShell = ({
                     zoomInicial={zoom}
                     desde={rectNormal}
                     rectSalida={rectInmersivo}
-                    area={{ left: 96, right: LATERAL_W + 64, top: bar ? 92 : 24, bottom: 96 }}
+                    area={{ left: 96 + extraRiel, right: LATERAL_W + 64, top: bar ? 92 : 24, bottom: 96 }}
                     sinHerramienta={Boolean(inmersivoGestos?.sinHerramienta)}
                     onTapFuera={inmersivoGestos?.onTapFuera}
                 />

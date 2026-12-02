@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { message } from 'antd'
-import { ArrowRight, Check, ChevronDown, Search, X } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, Search, Send, X } from 'lucide-react'
 import { useVendorSession } from './VendorSessionContext'
 import {
     checkUrlDisponible,
     checkCliente,
     buscarClientes,
     crearVenta,
+    enviarVenta,
     fetchConfiguracionPagos,
 } from './salesApi'
 import { installmentLinks } from './paymentUtils'
@@ -24,12 +25,31 @@ const DEFAULT_PRICE = { PRO: 3999, Lite: 2899 }
 const DISCOUNT_OPTIONS = [0, 5, 10, 15, 20]
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export const VendorNewSale = ({ onCancel, onCreated }) => {
+/*
+  Crear venta (/sales). `modo`:
+  · 'completa': Cliente → Evento → Pago (como siempre).
+  · 'despues': la opción "Enviar después" del selector del paso Cliente (junto
+    a Cliente nuevo / Ya es cliente): Cliente (solo la opción) → Pago; la venta
+    queda "Por enviar" (ventas.por_enviar, sin invitación ni cliente).
+  · 'enviar': una venta Por enviar (`venta`): Cliente → Evento y "Enviar
+    invitación" (POST /api/ventas/:id/enviar crea la invitación y la cuenta y
+    manda el acceso).
+*/
+const PASOS = { completa: ['cliente', 'evento', 'pago'], despues: ['cliente', 'pago'], enviar: ['cliente', 'evento'] }
+
+export const VendorNewSale = ({ onCancel, onCreated, onSent, modo: modoInicial = 'completa', venta: ventaPorEnviar = null }) => {
     const { t } = useTranslation()
     const { vendedor } = useVendorSession()
 
-    // Venta en 3 pasos: 0 cliente, 1 evento, 2 pago
+    // "Enviar después" elegido en el selector del paso Cliente.
+    const [despues, setDespues] = useState(false)
+    // Nombre para identificar la venta Por enviar (ventas.notas).
+    const [nombreVenta, setNombreVenta] = useState('')
+    const modo = modoInicial === 'completa' && despues ? 'despues' : modoInicial
+    const pasos = PASOS[modo] ?? PASOS.completa
     const [paso, setPaso] = useState(0)
+    const clave = pasos[paso]
+    const ultimo = paso === pasos.length - 1
 
     // Paso 1 — datos del cliente
     const [esClienteExistente, setEsClienteExistente] = useState(false)
@@ -54,8 +74,12 @@ export const VendorNewSale = ({ onCancel, onCreated }) => {
     const [fechaEvento, setFechaEvento] = useState('')
 
     // Paso 3 — pago
-    const [plan, setPlan] = useState('PRO')
+    const [plan, setPlan] = useState(ventaPorEnviar?.plan ?? 'PRO')
     const [descuentoPct, setDescuentoPct] = useState(0)
+    // Precio personalizado: el vendedor escribe el monto (sin descuento ni
+    // links de Stripe, que cobran precios fijos).
+    const [personalizado, setPersonalizado] = useState(false)
+    const [precioManual, setPrecioManual] = useState('')
     const [configPagos, setConfigPagos] = useState(null)
 
     const [submitting, setSubmitting] = useState(false)
@@ -67,22 +91,22 @@ export const VendorNewSale = ({ onCancel, onCreated }) => {
         [vendedor]
     )
     const precioAcordado = useMemo(
-        () => Math.round(DEFAULT_PRICE[plan] * (1 - descuentoPct / 100)),
-        [plan, descuentoPct]
+        () => (personalizado ? Math.round(Number(precioManual) || 0) : Math.round(DEFAULT_PRICE[plan] * (1 - descuentoPct / 100))),
+        [plan, descuentoPct, personalizado, precioManual]
     )
-    const linkPago = configPagos?.stripe_links?.[`${plan}_${descuentoPct}`]
+    const linkPago = personalizado ? undefined : configPagos?.stripe_links?.[`${plan}_${descuentoPct}`]
         || (descuentoPct === 0 ? configPagos?.stripe_links?.[plan] : undefined)
     // Links a meses: cobran un precio fijo (el de Stripe), así que solo
     // aplican sin descuento. El monto sale del catálogo.
     const { getPlan } = usePlans()
-    const linksMeses = descuentoPct === 0
+    const linksMeses = descuentoPct === 0 && !personalizado
         ? installmentLinks(configPagos?.stripe_links, plan).map(link => ({
             ...link,
             amount: getPlan(plan)?.installments?.find(term => term.months === link.months)?.amount,
         }))
         : []
 
-    const clienteCompleto = esClienteExistente
+    const clienteCompleto = despues ? !!nombreVenta.trim() : esClienteExistente
         ? !!clienteSeleccionado
         : !!nombreCliente.trim() && EMAIL_RE.test(correoCliente.trim())
 
@@ -165,23 +189,87 @@ export const VendorNewSale = ({ onCancel, onCreated }) => {
     const handleBack = () => (paso === 0 ? onCancel() : setPaso(paso - 1))
 
     const handleNext = () => {
-        if (paso === 0) {
+        if (clave === 'cliente' && despues) {
+            if (!nombreVenta.trim()) { setError(t('sales.new_sale.err_sale_name')); return }
+        } else if (clave === 'cliente') {
             if (esClienteExistente && !clienteSeleccionado) { setError(t('sales.new_sale.err_select_client')); return }
             if (!esClienteExistente && nombreCliente.trim() && correoCliente.trim() && !EMAIL_RE.test(correoCliente.trim())) {
                 setError(t('sales.new_sale.err_email')); return
             }
             if (!clienteCompleto) { setError(t('sales.new_sale.err_required')); return }
         }
-        if (paso === 1) {
+        if (clave === 'evento') {
             if (urlStatus === 'ocupada') { setError(t('sales.new_sale.err_url_taken')); return }
             if (!eventoCompleto) { setError(t('sales.new_sale.err_required')); return }
         }
         setPaso(paso + 1)
     }
 
+    // Datos del cliente y del evento (los mismos de crear venta y de enviar).
+    const datosClienteEvento = () => ({
+        tipo_evento: tipoEvento,
+        url_evento: urlEvento.trim(),
+        telefono: `${lada}${telefonoLocal.trim().replace(/\D/g, '')}`,
+        owners: tipoEvento === 'boda' ? [owner1.trim(), owner2.trim()] : [],
+        fecha_evento: fechaEvento,
+        ...(esClienteExistente
+            ? { cliente_id: clienteSeleccionado.user_id, correo_cliente: clienteSeleccionado.correo, nombre_cliente: clienteSeleccionado.nombre || '' }
+            : { correo_cliente: correoCliente.trim(), nombre_cliente: nombreCliente.trim() }),
+    })
+    const pagoPayload = () => ({
+        plan,
+        precio_acordado: Number(precioAcordado),
+        descuento_pct: canDiscount && !personalizado ? Number(descuentoPct) || 0 : 0,
+        precio_personalizado: personalizado || undefined,
+    })
+
     const handleSubmit = async () => {
         if (submitting) return
         setError('')
+        if (personalizado && !(precioAcordado > 0)) { setError(t('sales.new_sale.err_custom_price')); return }
+
+        // Venta "para enviar después": solo el pago.
+        if (modo === 'despues') {
+            setSubmitting(true)
+            try {
+                const { data } = await crearVenta({ ...pagoPayload(), enviar_despues: true, nombre_venta: nombreVenta.trim() })
+                onCreated({
+                    venta_id: data.venta_id,
+                    evento: nombreVenta.trim(),
+                    nombre: nombreVenta.trim(),
+                    plan,
+                    precio_acordado: Number(precioAcordado),
+                    descuento_pct: pagoPayload().descuento_pct,
+                    total_pagado: 0,
+                    saldo_pendiente: Number(precioAcordado),
+                    estado_pago: 'sin_pago',
+                    url_publica: null,
+                    por_enviar: true,
+                })
+            } catch (err) {
+                setError(err.response?.data?.msg || t('sales.new_sale.err_generic'))
+            } finally {
+                setSubmitting(false)
+            }
+            return
+        }
+
+        // Completar una venta Por enviar y mandarle el acceso.
+        if (modo === 'enviar') {
+            if (!clienteCompleto || !eventoCompleto) { setError(t('sales.new_sale.err_required')); return }
+            if (urlStatus === 'ocupada') { setError(t('sales.new_sale.err_url_taken')); return }
+            setSubmitting(true)
+            try {
+                const { data } = await enviarVenta(ventaPorEnviar.venta_id, datosClienteEvento())
+                message.success(t('sales.new_sale.sent_ok', { evento: data.evento }))
+                onSent?.(data)
+            } catch (err) {
+                setError(err.response?.data?.msg || t('sales.new_sale.err_generic'))
+            } finally {
+                setSubmitting(false)
+            }
+            return
+        }
 
         if (!clienteCompleto || !eventoCompleto) {
             setError(t('sales.new_sale.err_required')); return
@@ -203,8 +291,7 @@ export const VendorNewSale = ({ onCancel, onCreated }) => {
                 owners: tipoEvento === 'boda' ? [owner1.trim(), owner2.trim()] : [],
                 fecha_evento: fechaEvento,
                 plan,
-                precio_acordado: Number(precioAcordado),
-                descuento_pct: canDiscount ? Number(descuentoPct) || 0 : 0,
+                ...pagoPayload(),
                 ...clientePayload,
             })
 
@@ -217,7 +304,7 @@ export const VendorNewSale = ({ onCancel, onCreated }) => {
                 evento,
                 plan,
                 precio_acordado: Number(precioAcordado),
-                descuento_pct: canDiscount ? Number(descuentoPct) || 0 : 0,
+                descuento_pct: pagoPayload().descuento_pct,
                 total_pagado: 0,
                 saldo_pendiente: Number(precioAcordado),
                 estado_pago: 'sin_pago',
@@ -230,24 +317,28 @@ export const VendorNewSale = ({ onCancel, onCreated }) => {
         }
     }
 
-    const pasoCompleto = paso === 0 ? clienteCompleto : paso === 1 ? eventoCompleto : true
+    const pasoCompleto = clave === 'cliente' ? clienteCompleto : clave === 'evento' ? eventoCompleto : precioAcordado > 0
     const errorMsg = error && <p className={styles.error} role="alert">{error}</p>
 
     const footer = (
         <StickyFooter solid>
             {errorMsg}
-            {paso === 1 && (
+            {clave === 'evento' && (
                 <div className={styles.footerSummary}>
                     <span>{t('sales.new_sale.client')}: <strong>{nombreClienteFinal}</strong></span>
-                    <span>{plan} · {formatCurrency(precioAcordado)}</span>
+                    <span>{ventaPorEnviar ? `${ventaPorEnviar.plan} · ${formatCurrency(ventaPorEnviar.precio_acordado)}` : `${plan} · ${formatCurrency(precioAcordado)}`}</span>
                 </div>
             )}
-            {paso < 2 ? (
+            {!ultimo ? (
                 <PrimaryButton disabled={!pasoCompleto} onClick={handleNext} iconEnd={<ArrowRight size={18} aria-hidden="true" />}>
-                    {paso === 0 ? t('sales.new_sale.continue_event') : t('sales.new_sale.continue_payment')}
+                    {clave === 'cliente' && !despues ? t('sales.new_sale.continue_event') : t('sales.new_sale.continue_payment')}
+                </PrimaryButton>
+            ) : modo === 'enviar' ? (
+                <PrimaryButton icon={<Send size={18} />} disabled={!pasoCompleto} loading={submitting} onClick={handleSubmit}>
+                    {submitting ? t('sales.new_sale.sending') : t('sales.new_sale.send_invitation')}
                 </PrimaryButton>
             ) : (
-                <PrimaryButton icon={<Check size={20} />} loading={submitting} onClick={handleSubmit}>
+                <PrimaryButton icon={<Check size={20} />} disabled={!pasoCompleto} loading={submitting} onClick={handleSubmit}>
                     {submitting ? t('sales.new_sale.submitting') : t('sales.new_sale.submit_amount', { amount: formatCurrency(precioAcordado) })}
                 </PrimaryButton>
             )}
@@ -257,30 +348,51 @@ export const VendorNewSale = ({ onCancel, onCreated }) => {
     return (
         <Screen footer={footer}>
             <ScreenHeader
-                title={t('sales.new_sale.title')}
+                title={t(modo === 'despues' ? 'sales.new_sale.title_later' : modo === 'enviar' ? 'sales.new_sale.title_send' : 'sales.new_sale.title')}
                 onBack={handleBack}
                 backLabel={paso === 0 ? t('sales.new_sale.cancel') : t('sales.new_sale.back')}
-                aside={t('sales.new_sale.step_of', { n: paso + 1, total: 3 })}
+                aside={pasos.length > 1 ? t('sales.new_sale.step_of', { n: paso + 1, total: pasos.length }) : undefined}
             />
-            <Steps
-                current={paso}
-                labels={[t('sales.new_sale.step_client'), t('sales.new_sale.step_event'), t('sales.new_sale.step_payment')]}
-            />
+            {pasos.length > 1 && (
+                <Steps
+                    current={paso}
+                    labels={pasos.map((p) => t(`sales.new_sale.step_${p === 'cliente' ? 'client' : p === 'evento' ? 'event' : 'payment'}`))}
+                />
+            )}
+            {modo === 'enviar' && ventaPorEnviar && (
+                <Hint>{ventaPorEnviar.nombre && <strong>{ventaPorEnviar.nombre} · </strong>}{t('sales.new_sale.send_hint', { plan: ventaPorEnviar.plan, amount: formatCurrency(ventaPorEnviar.precio_acordado) })}</Hint>
+            )}
 
-            {/* ── Paso 1: cliente ── */}
-            {paso === 0 && (
+            {/* ── Paso: cliente ── */}
+            {clave === 'cliente' && (
                 <>
                     <Segmented
                         label={t('sales.new_sale.block_client')}
-                        value={esClienteExistente}
-                        onChange={handleTipoCliente}
+                        value={despues ? 'despues' : esClienteExistente}
+                        onChange={(v) => {
+                            if (v === 'despues') { setDespues(true); return }
+                            setDespues(false)
+                            handleTipoCliente(v)
+                        }}
                         options={[
                             { value: false, label: t('sales.new_sale.client_new') },
                             { value: true, label: t('sales.new_sale.client_existing_tab') },
+                            // Solo al crear una venta (no al llenar una Por enviar).
+                            ...(modoInicial === 'completa' ? [{ value: 'despues', label: t('sales.new_sale.client_later_tab') }] : []),
                         ]}
                     />
 
-                    {esClienteExistente ? (
+                    {despues ? (
+                        <Field label={t('sales.new_sale.sale_name')} htmlFor="ns-sale-name" hint={<Hint>{t('sales.new_sale.later_hint')}</Hint>}>
+                            <TextInput
+                                id="ns-sale-name"
+                                maxLength={80}
+                                placeholder={t('sales.new_sale.sale_name_placeholder')}
+                                value={nombreVenta}
+                                onChange={(e) => setNombreVenta(e.target.value)}
+                            />
+                        </Field>
+                    ) : esClienteExistente ? (
                         clienteSeleccionado ? (
                             <Card className={styles.selectedClient}>
                                 <div className={styles.clientText}>
@@ -353,8 +465,8 @@ export const VendorNewSale = ({ onCancel, onCreated }) => {
                 </>
             )}
 
-            {/* ── Paso 2: evento ── */}
-            {paso === 1 && (
+            {/* ── Paso: evento ── */}
+            {clave === 'evento' && (
                 <>
                     <Field label={t('sales.new_sale.event_type')}>
                         <Segmented
@@ -440,8 +552,8 @@ export const VendorNewSale = ({ onCancel, onCreated }) => {
                 </>
             )}
 
-            {/* ── Paso 3: pago ── */}
-            {paso === 2 && (
+            {/* ── Paso: pago ── */}
+            {clave === 'pago' && (
                 <>
                     <Field label={t('sales.new_sale.plan')}>
                         <div className={styles.planGrid} role="radiogroup" aria-label={t('sales.new_sale.plan')}>
@@ -462,17 +574,37 @@ export const VendorNewSale = ({ onCancel, onCreated }) => {
                         </div>
                     </Field>
 
-                    {canDiscount && (
-                        <Field label={t('sales.new_sale.discount_label')}>
-                            <ChipGroup
-                                fill={discountOptions.length <= 4}
-                                label={t('sales.new_sale.discount_label')}
-                                value={descuentoPct}
-                                onChange={setDescuentoPct}
-                                options={discountOptions.map(d => ({
+                    {/* Descuento (si el vendedor puede dar) y "Personalizado": un
+                        precio escrito a mano. */}
+                    <Field label={t(canDiscount ? 'sales.new_sale.discount_label' : 'sales.new_sale.price_label')}>
+                        <ChipGroup
+                            fill={discountOptions.length + 1 <= 4}
+                            label={t('sales.new_sale.discount_label')}
+                            value={personalizado ? 'custom' : descuentoPct}
+                            onChange={(v) => {
+                                if (v === 'custom') { setPersonalizado(true); return }
+                                setPersonalizado(false)
+                                setDescuentoPct(v)
+                            }}
+                            options={[
+                                ...(canDiscount ? discountOptions : [0]).map(d => ({
                                     value: d,
-                                    label: d === 0 ? t('sales.new_sale.no_discount_short') : `${d}%`,
-                                }))}
+                                    label: d === 0 ? t(canDiscount ? 'sales.new_sale.no_discount_short' : 'sales.new_sale.list_price_short') : `${d}%`,
+                                })),
+                                { value: 'custom', label: t('sales.new_sale.custom_price') },
+                            ]}
+                        />
+                    </Field>
+
+                    {personalizado && (
+                        <Field label={t('sales.new_sale.custom_price_label')} htmlFor="ns-custom" hint={<Hint>{t('sales.new_sale.custom_price_hint')}</Hint>}>
+                            <TextInput
+                                id="ns-custom"
+                                type="text"
+                                inputMode="numeric"
+                                placeholder={String(DEFAULT_PRICE[plan])}
+                                value={precioManual}
+                                onChange={(e) => setPrecioManual(e.target.value.replace(/\D/g, '').slice(0, 6))}
                             />
                         </Field>
                     )}
@@ -482,7 +614,7 @@ export const VendorNewSale = ({ onCancel, onCreated }) => {
                             <span>{t('sales.new_sale.list_price')}</span>
                             <span>{formatCurrency(DEFAULT_PRICE[plan])}</span>
                         </div>
-                        {descuentoPct > 0 && (
+                        {descuentoPct > 0 && !personalizado && (
                             <div className={styles.priceRow}>
                                 <span>{t('sales.new_sale.discount_line', { pct: descuentoPct })}</span>
                                 <span>−{formatCurrency(DEFAULT_PRICE[plan] - precioAcordado)}</span>

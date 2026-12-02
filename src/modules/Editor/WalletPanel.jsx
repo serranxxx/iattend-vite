@@ -14,7 +14,8 @@ import { InsigniaPlus } from '../SideEvents/PlanPops/InsigniaPlus'
   · Ofrecer Apple Wallet (apagado, el invitado solo ve su pase en la página).
   · Foto y título del pase (vacíos = los de la portada; en el Pop, la
     imagen del link: `fotoNota` / `usarBaseTexto`).
-  · Lugar principal, con dos o más direcciones (solo la invitación).
+  · Lugar principal, con dos o más direcciones (solo la invitación; en
+    PDF, su propia lista de momentos por `lugaresEditor`).
   Cada editor le pasa sus datos con un adaptador:
   Invitation/Build/PageSections/WalletPanelInvitacion.jsx y
   SideEvents/Workspace/WalletPanelPop.jsx.
@@ -26,6 +27,9 @@ export const WalletPanel = ({
     titulo, tituloBase, onTitulo,
     imagenPropia, hayPortada, onImagen, onPickImage,
     onPrincipal, sinLugaresTexto, intro,
+    // `lugaresEditor`: reemplaza el selector de lugares (invitación en PDF:
+    // su propia lista de momentos, MomentosPase.jsx).
+    lugaresEditor,
     // `fotoNota`: de dónde sale la foto si no se elige una (Pop: la imagen
     // del link). `usarBaseTexto`: el botón para volver a ella.
     fotoNota, usarBaseTexto,
@@ -95,7 +99,7 @@ export const WalletPanel = ({
                 <span className={tp.hint}>{t('build_editor.wallet_title_hint')}</span>
             </div>
 
-            <div className={tp.group}>
+            {lugaresEditor ?? <div className={tp.group}>
                 <span className={tp.groupLabel}>{t(vista.lugares.length > 1 ? 'build_editor.main_place' : 'build_editor.wallet_place')}</span>
                 {vista.lugares.length === 0 && <span className={tp.empty}>{sinLugaresTexto}</span>}
                 {vista.lugares.length > 0 && (
@@ -121,7 +125,7 @@ export const WalletPanel = ({
                     </div>
                 )}
                 {vista.lugares.length > 1 && <span className={tp.hint}>{t('build_editor.main_place_hint')}</span>}
-            </div>
+            </div>}
         </div>
     )
 }

@@ -22,7 +22,7 @@ import styles from './UploadsPanel.module.css'
 //   videos → {id}/video/
 //   PNG    → inv-{id}/        (los stickers subidos)
 // Subir: PNG va a stickers, otras imágenes a fotos, videos a video/ (máx.
-// 5 s). A la invitación se agregan ARRASTRANDO (fotos y PNG como sticker);
+// 10 s). A la invitación se agregan ARRASTRANDO (fotos y PNG como sticker);
 // los videos se usan desde "Cambiar fondo" de la portada. Eliminar pasa por
 // los helpers de siempre, que no borran lo que la invitación está usando.
 

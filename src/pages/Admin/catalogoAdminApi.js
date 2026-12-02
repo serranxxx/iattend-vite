@@ -29,6 +29,13 @@ export const asignarPlannerAdmin = async (invitationId, plannerId) => {
     )
 }
 
+// Editar la información de una invitación (Admin → Eventos → Editar información).
+// `cambios`: solo las columnas que cambiaron; `perfil.full_name` = nombre del dueño.
+export const editarInvitacionAdmin = async (invitationId, cambios) => {
+    const headers = await authHeaders()
+    return axios.patch(`${API_URL}/api/admin/invitaciones/${invitationId}`, cambios, { headers })
+}
+
 // Créditos de un Pop (side_events.credits): suma o resta `delta` de un golpe.
 export const sumarCreditosPopAdmin = async (popId, delta) => {
     const headers = await authHeaders()

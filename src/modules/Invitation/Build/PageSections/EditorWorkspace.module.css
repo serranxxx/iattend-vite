@@ -1102,3 +1102,160 @@
     background: #CDF22B;
     box-shadow: 0 0 0 2px #fff;
 }
+
+/* ══ Riel agrupado (EditorShell `data-agrupado`: herramientas con `grupo`,
+   la invitación) ══
+   Con los colores de siempre (fondo blanco, la abierta en navy). Se abre con
+   "Herramientas", los nombres y las etiquetas de grupo (216 px) o se pliega
+   a íconos (57 px); todo cambia con transición: el ancho, los nombres y las
+   etiquetas (que se desvanecen y colapsan su alto). */
+.rail[data-agrupado] {
+    --riel-curva: cubic-bezier(0.2, 0.8, 0.2, 1);
+    width: 57px;
+    box-sizing: border-box;
+    padding: 10px 6px 14px;
+    gap: 2px;
+    overflow-x: hidden;
+    transition: width 0.32s var(--riel-curva);
+}
+
+.rail[data-agrupado][data-abierto] {
+    width: 216px;
+    padding-inline: 10px;
+}
+
+.railCabeza {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    height: 44px;
+    margin-bottom: 4px;
+}
+
+.railCabezaTitulo {
+    flex: 1;
+    min-width: 0;
+    padding-left: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #29262D;
+    white-space: nowrap;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateX(-6px);
+    transition: opacity 0.18s ease, transform 0.32s var(--riel-curva);
+}
+
+.rail[data-abierto] .railCabezaTitulo {
+    opacity: 1;
+    transform: none;
+    transition-delay: 0.08s;
+}
+
+.railAlternar {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 14px;
+    background: transparent;
+    color: #787878;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.railAlternar:hover {
+    background: #F1EFEA;
+    color: #16323d;
+}
+
+.rail[data-agrupado] .railItem {
+    align-items: stretch;
+}
+
+.rail[data-agrupado] .railButton {
+    position: relative;
+    width: 100%;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 0 12px;
+    overflow: hidden;
+}
+
+.rail[data-agrupado] .railButton > svg {
+    flex-shrink: 0;
+}
+
+.railTexto {
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateX(-6px);
+    transition: opacity 0.18s ease, transform 0.32s var(--riel-curva);
+}
+
+.rail[data-abierto] .railTexto {
+    opacity: 1;
+    transform: none;
+    transition-delay: 0.08s;
+}
+
+.rail[data-agrupado] .railButton[data-on] .railTexto {
+    font-weight: 600;
+}
+
+/* Grupo: línea arriba (menos el primero) y su etiqueta, que solo ocupa
+   lugar con el riel abierto. */
+.railGrupo {
+    margin: 8px 6px 4px;
+    border-top: 1px solid #EBEBEB;
+    transition: margin 0.32s var(--riel-curva);
+}
+
+.railGrupo[data-primero] {
+    margin-top: 0;
+    border-top: none;
+}
+
+.railGrupoTitulo {
+    display: block;
+    max-height: 0;
+    padding: 0 6px;
+    overflow: hidden;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #A6A6A6;
+    white-space: nowrap;
+    opacity: 0;
+    transition: max-height 0.32s var(--riel-curva), padding 0.32s var(--riel-curva), opacity 0.18s ease;
+}
+
+.rail[data-abierto] .railGrupoTitulo {
+    max-height: 32px;
+    padding: 14px 6px 6px;
+    opacity: 1;
+    transition-delay: 0s, 0s, 0.08s;
+}
+
+.rail[data-abierto] .railGrupo[data-primero] .railGrupoTitulo {
+    padding-top: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rail[data-agrupado],
+    .railCabezaTitulo,
+    .railTexto,
+    .railGrupo,
+    .railGrupoTitulo {
+        transition: none !important;
+    }
+}

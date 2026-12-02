@@ -64,7 +64,7 @@ Además, cada sección (menos la portada) tiene su **fondo** (color, textura o f
 | Límite | Valor |
 |---|---|
 | Imagen | Hasta 5 MB (se comprime a ~1 MB al subir) |
-| Video de portada | Hasta 25 MB y **5 segundos** |
+| Video de portada | Hasta 25 MB y **10 segundos** |
 | Canción subida | Hasta 8 MB |
 | Espacio total de la invitación | **10 MB**, ampliable **una vez a 30 MB por 100 créditos** |
 
@@ -188,7 +188,7 @@ El botón para agregar idiomas todavía no está en el editor nuevo (computadora
 
 **¿Puedo volver a una versión anterior?** No desde la app.
 
-**¿Puedo poner video en la portada?** Sí, de hasta 5 segundos y 25 MB.
+**¿Puedo poner video en la portada?** Sí, de hasta 10 segundos y 25 MB.
 
 **¿Cuántos stickers PNG puedo poner?** 12.
 

@@ -18,6 +18,15 @@
     box-shadow: 0 8px 24px rgba(12, 23, 27, 0.16);
 }
 
+.imagen {
+    display: block;
+    width: 100%;
+    min-height: 220px;
+    object-fit: cover;
+    /* Una página de PDF larga: se ve desde arriba. */
+    object-position: top;
+}
+
 .pieza {
     position: absolute;
     left: 0;

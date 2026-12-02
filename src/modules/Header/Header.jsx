@@ -22,7 +22,7 @@ import { PassesPill } from "./PassesPill";
 import { SupportTicketModal } from "./SupportTicketModal";
 import { advisorWhatsappUrl } from "../../helpers/contact";
 import { MobileActionsFab } from "./MobileActionsFab";
-import { fuenteDePortada } from "../../helpers/invitation/portadaInvitacion";
+import { fuenteDePortada, imagenDelLink, portadaDeInvitacion } from "../../helpers/invitation/portadaInvitacion";
 import { ChipPlan } from "../../pages/Dashboard/Upsell/ChipPlan";
 
 const baseProd = "https://www.iattend.events"
@@ -304,8 +304,8 @@ export const HeaderDashboard = ({ saved, mode, onSaveChanges, session, onWriteCh
         } else {
             setInvitation(data.data)
             setName(data.name)
-            // Invitación en PDF: la imagen del link es su primera página.
-            setUrlImage(data.data?.formato === 'pdf' ? fuenteDePortada(data.data) : data.url_image)
+            // Imagen del link: la elegida en el editor, la 1ª página de un PDF o url_image.
+            setUrlImage(imagenDelLink(data.data, data.url_image))
             setInvOwners(data.owners ?? [])
             setInvLabel(data.label ?? null)
             setInvPhone(data.phone_number ?? null)
@@ -461,17 +461,6 @@ export const HeaderDashboard = ({ saved, mode, onSaveChanges, session, onWriteCh
     const goToInvitations = useCallback(() => {
         navigate("/invitations");
     }, [navigate]);
-
-    const updateURLimage = async (e) => {
-        try {
-            await axios.patch(`${import.meta.env.VITE_API_URL}/api/invitation/update-fields`, { id, url_image: e }, { headers: await supabaseAuthHeaders() })
-            message.success('Imagen actualizada')
-            setUrlImage(e)
-        } catch (error) {
-            console.error('Error actualizando:', error.response?.data || error.message)
-            message.error('Error al actualizar imagen')
-        }
-    };
 
     /* ========================
        BREADCRUMB ITEMS
@@ -800,10 +789,12 @@ export const HeaderDashboard = ({ saved, mode, onSaveChanges, session, onWriteCh
                                     backuImage={fuenteDePortada(invitation)}
                                     isHeader={true}
                                     maxHeight={30}
-                                    urlImage={urlImage}
+                                    urlImage={invitation?.linkImage || urlImage || portadaDeInvitacion(fuenteDePortada(invitation)).foto}
                                     url={invitationUrl}
                                     id={id}
-                                    handleImage={updateURLimage}
+                                    // Como el Compartir de los Pops: la imagen del link con su QR y
+                                    // Copiar link. La imagen se elige en el editor (riel → Imagen del link).
+                                    compartir
                                     name={eventTitle}
                                     setupRequired={pendingCount > 0}
                                     onSetupNeeded={openPendingInfo}

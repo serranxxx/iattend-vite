@@ -1,5 +1,7 @@
 import { indicePrincipal, tieneDireccion } from '../BuildSections/lugarPrincipal'
 import { fuenteDePortada } from '../../../../helpers/invitation/portadaInvitacion'
+import { esPdf } from '../../Pdf/pdfInvitacion'
+import { conDireccionPase, indicePrincipalPase, momentosDePase } from './reglasMomentosPase'
 
 /*
   Datos del pase de Apple Wallet de una invitación para el simulador del
@@ -38,6 +40,26 @@ export const datosPaseVista = (invitation) => {
     const fecha = String(invitation?.cover?.date?.value ?? '')
     const [, mes, dia] = fecha.split('T')[0].split('-')
     const principal = indicePrincipal(momentos)
+    const base = {
+        titulo: wallet.title?.trim() || tituloPortada(invitation) || 'Tu evento',
+        imagen: wallet.image || portadaDe(invitation),
+        tituloPropio: Boolean(wallet.title?.trim()),
+        imagenPropia: Boolean(wallet.image),
+        fecha: mes && dia ? `${Number(dia)} ${MESES[Number(mes) - 1]}` : '',
+    }
+
+    if (esPdf(invitation)) {
+        const propios = momentosDePase(invitation)
+        const iPrincipal = indicePrincipalPase(propios)
+        return {
+            ...base,
+            hora: propios.find((m) => m.hora)?.hora || '',
+            lugares: propios
+                .map((m, i) => ({ indice: i, nombre: m.nombre || '', hora: m.hora || '', direccion: String(m.direccion ?? '').trim(), principal: i === iPrincipal }))
+                .filter((l, i) => conDireccionPase(propios[i])),
+            itinerario: propios.filter((m) => m.nombre).map((m) => ({ hora: m.hora || '', nombre: m.nombre })),
+        }
+    }
 
     const vistos = new Set()
     const lugares = []
@@ -50,11 +72,7 @@ export const datosPaseVista = (invitation) => {
     })
 
     return {
-        titulo: wallet.title?.trim() || tituloPortada(invitation) || 'Tu evento',
-        imagen: wallet.image || portadaDe(invitation),
-        tituloPropio: Boolean(wallet.title?.trim()),
-        imagenPropia: Boolean(wallet.image),
-        fecha: mes && dia ? `${Number(dia)} ${MESES[Number(mes) - 1]}` : '',
+        ...base,
         hora: momentos[0]?.time || '',
         lugares,
         itinerario: momentos.filter((m) => m.name).map((m) => ({ hora: m.time || '', nombre: m.name })),

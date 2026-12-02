@@ -16,6 +16,18 @@ const SalesViews = () => {
         )
     }
 
+    // Venta Por enviar: llenar cliente y evento y mandar la invitación.
+    if (view.name === 'enviar') {
+        return (
+            <VendorNewSale
+                modo="enviar"
+                venta={view.venta}
+                onCancel={() => setView({ name: 'panel' })}
+                onSent={() => setView({ name: 'panel' })}
+            />
+        )
+    }
+
     if (view.name === 'cobro') {
         return (
             <VendorPayment
@@ -29,6 +41,7 @@ const SalesViews = () => {
         <VendorPanel
             onNewSale={() => setView({ name: 'nueva-venta' })}
             onOpenCobro={(venta) => setView({ name: 'cobro', venta })}
+            onEnviar={(venta) => setView({ name: 'enviar', venta })}
         />
     )
 }

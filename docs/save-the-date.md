@@ -209,11 +209,11 @@ enciende justo antes de mandar al login y que el efecto **consume** (lee y borra
 modal de cuenta sin loguearse la apaga; el login sin redirect (email) la consume y sigue directo con
 `adoptAndGo`, como ya hacía.
 
-## Videos: 5 segundos y 25 MB
+## Videos: 10 segundos y 25 MB
 
 `uploadEventVideo` mide la duración real antes de subir nada: crea un `<video preload="metadata">`
-sobre un object URL y lee `duration`. Sobre 5s (con medio segundo de tolerancia, porque un clip
-"de 5s" suele venir en 5.02) se rechaza con el dato concreto. Si el navegador no puede decodificar
+sobre un object URL y lee `duration`. Sobre 10s (antes 5; con medio segundo de tolerancia, porque un clip
+"de 10s" suele venir en 10.02) se rechaza con el dato concreto. Si el navegador no puede decodificar
 el archivo devuelve `null` y **se deja pasar**: bloquear una subida válida por un formato que no
 sabe previsualizar sería peor que el límite que se busca.
 

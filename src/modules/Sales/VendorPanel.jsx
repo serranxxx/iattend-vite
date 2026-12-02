@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { message } from 'antd'
-import { ChevronDown, Copy, LogOut, Plus } from 'lucide-react'
+import { ChevronDown, Copy, LogOut, Plus, Send } from 'lucide-react'
 import dayjs from 'dayjs'
 import { useVendorSession } from './VendorSessionContext'
 import { fetchMiResumen, fetchMisVentas, fetchConfiguracionPagos } from './salesApi'
@@ -45,7 +45,7 @@ const FILTROS = {
     completas: v => v.estado_pago === 'completo',
 }
 
-export const VendorPanel = ({ onNewSale, onOpenCobro }) => {
+export const VendorPanel = ({ onNewSale, onOpenCobro, onEnviar }) => {
     const { t, i18n } = useTranslation()
     const { vendedor, logout } = useVendorSession()
     const [resumen, setResumen] = useState(null)
@@ -85,7 +85,11 @@ export const VendorPanel = ({ onNewSale, onOpenCobro }) => {
             .sort((a, b) => (b.fecha_venta > a.fecha_venta ? 1 : -1)),
         [ventas, periodo]
     )
-    const ventasVisibles = ventasPeriodo.filter(FILTROS[filtro])
+    // Las ventas Por enviar (sin evento todavía) van en su propia sección,
+    // debajo de Mis ventas y sin filtro de periodo; siguen contando en el resumen.
+    const porEnviar = useMemo(() => ventas.filter(v => v.por_enviar), [ventas])
+    const ventasLista = ventasPeriodo.filter(v => !v.por_enviar)
+    const ventasVisibles = ventasLista.filter(FILTROS[filtro])
 
     // La comisión sale de cada venta (comision_monto). Si el backend todavía
     // no la manda, el mes en curso usa el resumen y los demás quedan en "—".
@@ -129,6 +133,7 @@ export const VendorPanel = ({ onNewSale, onOpenCobro }) => {
                     <PrimaryButton icon={<Plus size={20} />} onClick={onNewSale}>
                         {t('sales.panel.btn_new_sale')}
                     </PrimaryButton>
+
                 </StickyFooter>
             }
         >
@@ -217,7 +222,7 @@ export const VendorPanel = ({ onNewSale, onOpenCobro }) => {
                     options={Object.keys(FILTROS).map(key => ({
                         value: key,
                         label: t(`sales.panel.filter_${key}`),
-                        count: ventasPeriodo.filter(FILTROS[key]).length,
+                        count: ventasLista.filter(FILTROS[key]).length,
                     }))}
                 />
 
@@ -254,6 +259,36 @@ export const VendorPanel = ({ onNewSale, onOpenCobro }) => {
                     )
                 })}
             </section>
+
+            {porEnviar.length > 0 && (
+                <section className={styles.sales}>
+                    <h2 className={styles.salesTitle}>{t('sales.panel.to_send_title')}</h2>
+                    <p className={styles.toSendHint}>{t('sales.panel.to_send_hint')}</p>
+                    {porEnviar.map((venta) => (
+                        <div key={venta.venta_id} className={`${styles.ventaCard} ${styles.toSendCard}`}>
+                            <button type="button" className={styles.toSendMain} onClick={() => onEnviar(venta)}>
+                                <div className={styles.ventaTop}>
+                                    <div className={styles.ventaText}>
+                                        <span className={styles.ventaEvento}>{venta.nombre || t('sales.panel.to_send_event')}</span>
+                                        <span className={styles.ventaMeta}>
+                                            {[venta.plan, formatCurrency(Number(venta.precio_acordado || 0)), venta.fecha_venta && dayjs(venta.fecha_venta).format('D MMM')].filter(Boolean).join(' · ')}
+                                        </span>
+                                    </div>
+                                    <span className={styles.toSendPill}>{t('sales.panel.to_send_pill')}</span>
+                                </div>
+                            </button>
+                            <div className={styles.toSendActions}>
+                                <button type="button" className={styles.toSendCobro} onClick={() => onOpenCobro(venta)}>
+                                    {t('sales.panel.to_send_payment', { paid: formatCurrency(Number(venta.total_pagado || 0)) })}
+                                </button>
+                                <button type="button" className={styles.toSendBtn} onClick={() => onEnviar(venta)}>
+                                    <Send size={14} aria-hidden="true" /> {t('sales.panel.to_send_fill')}
+                                </button>
+                            </div>
+                        </div>
+                    ))}
+                </section>
+            )}
         </Screen>
     )
 }

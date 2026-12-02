@@ -55,6 +55,10 @@ export const buscarClientes = (q) =>
 export const crearVenta = (payload) =>
     axios.post(`${API_URL}/api/ventas`, payload, { headers: vendorHeaders() })
 
+// Venta "Por enviar": cliente + evento → crea la invitación y manda el acceso.
+export const enviarVenta = (ventaId, payload) =>
+    axios.post(`${API_URL}/api/ventas/${ventaId}/enviar`, payload, { headers: vendorHeaders() })
+
 export const registrarPago = (payload) =>
     axios.post(`${API_URL}/api/pagos`, payload, { headers: vendorHeaders() })
 

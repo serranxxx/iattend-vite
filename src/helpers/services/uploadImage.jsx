@@ -327,7 +327,7 @@ export const getDresscodesFromSupabase = async (setImages) => {
    para imágenes. */
 
 const MAX_VIDEO_MB = 25;
-const MAX_VIDEO_SECONDS = 5;
+const MAX_VIDEO_SECONDS = 10;
 
 // Duración real del archivo, leída del metadata antes de subir nada. Si el
 // navegador no puede decodificarlo devuelve null y se deja pasar: mejor que
@@ -348,7 +348,7 @@ export const uploadEventVideo = async ({ file, invitationID, setVideos }) => {
         return null;
     }
 
-    // Medio segundo de tolerancia: un clip "de 5s" suele venir en 5.02 y
+    // Medio segundo de tolerancia: un clip "de 10s" suele venir en 10.02 y
     // rechazarlo por eso sería incomprensible para quien lo recortó.
     const duration = await readVideoDuration(file);
     if (duration !== null && duration > MAX_VIDEO_SECONDS + 0.5) {

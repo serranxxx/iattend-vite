@@ -2,12 +2,17 @@ import { useTranslation } from 'react-i18next'
 import { WalletPanel } from '../../../Editor/WalletPanel'
 import { datosPaseVista, portadaDe, tituloPortada } from './datosPaseWallet'
 import { marcarPrincipal } from '../BuildSections/lugarPrincipal'
+import { esPdf } from '../../Pdf/pdfInvitacion'
+import { momentosDePase } from './reglasMomentosPase'
+import { MomentosPase } from './MomentosPase'
 
 /*
   "Pase digital" de la invitación: el panel compartido (Editor/WalletPanel)
   con los datos de la invitación. Guarda en `invitation.wallet`
   ({ enabled, title, image }; enabled false = sin Apple Wallet) y el lugar
-  principal en el itinerario (lugarPrincipal.js). El backend arma cada pase
+  principal en el itinerario (lugarPrincipal.js). En una invitación en PDF
+  el itinerario del diseño no aplica: los lugares del pase son su propia
+  lista, `invitation.wallet.momentos` (reglasMomentosPase.js). El backend arma cada pase
   con esto (iattend--backend/services/wallet/datosPase.js) y el pase de la
   página (iattend-events Ticket.tsx) usa la misma foto y título.
 */
@@ -47,6 +52,9 @@ export const WalletPanelInvitacion = ({ invitation, setInvitation, setSaved, onP
                 setSaved(false)
             }}
             sinLugaresTexto={t('build_editor.wallet_no_places')}
+            lugaresEditor={esPdf(invitation)
+                ? <MomentosPase momentos={momentosDePase(invitation)} onChange={(momentos) => patchWallet({ momentos })} />
+                : undefined}
         />
     )
 }

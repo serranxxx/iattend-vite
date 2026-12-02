@@ -25,10 +25,12 @@ const temaEditor = () => (typeof document !== 'undefined' ? document.documentEle
 // `alto`: recorta la portada a ese alto (centrada; en el modal del celular
 // llena el ancho aunque se recorte). `enFila`: botones lado a lado, más altos.
 // `qr`: tamaño del QR (px).
+// `imagen` (invitación, popover del link del header): en lugar de la portada
+// en vivo del Pop, esa imagen (la del link) a su proporción.
 // `tema` (solo el desplegable del editor de escritorio): título, etiqueta del
 // link, ✕ (Business) y el estado "copiado" en el mismo botón (1.8 s) en lugar
 // del aviso. Sin tema queda como siempre (I attend y el celular).
-export const CompartirContenido = ({ current, url, visible = true, ancho = ANCHO, alto = null, conHoja = false, enFila = false, qr = 112, tema = null, onCerrar }) => {
+export const CompartirContenido = ({ current, url, visible = true, ancho = ANCHO, alto = null, conHoja = false, enFila = false, qr = 112, tema = null, onCerrar, imagen }) => {
     const { t } = useTranslation()
     const escala = ancho / PIEZA_ANCHO
     const altoPieza = PIEZA_ALTO * escala
@@ -65,16 +67,20 @@ export const CompartirContenido = ({ current, url, visible = true, ancho = ANCHO
                     )}
                 </div>
             )}
-            <div className={styles.portada} style={{ width: ancho, height: altoCaja }}>
-                <div className={styles.pieza} style={{ top: (altoCaja - altoPieza) / 2, transform: `scale(${escala})` }}>
-                    {visible && <SideCanvas current={current} onChange={() => {}} selected={null} onSelect={() => {}} readOnly soloPortada />}
-                </div>
+            <div className={styles.portada} style={{ width: ancho, height: imagen !== undefined ? (imagen ? undefined : altoCaja * 0.7) : altoCaja }}>
+                {imagen !== undefined
+                    ? imagen && <img className={styles.imagen} src={imagen} alt="" style={{ maxHeight: 'min(560px, calc(100vh - 240px))' }} />
+                    : (
+                        <div className={styles.pieza} style={{ top: (altoCaja - altoPieza) / 2, transform: `scale(${escala})` }}>
+                            {visible && <SideCanvas current={current} onChange={() => {}} selected={null} onSelect={() => {}} readOnly soloPortada />}
+                        </div>
+                    )}
                 <div className={styles.qr}>
-                    <QRCode type="svg" value={url} size={qr} bordered={false} color="#000000" bgColor="#FFFFFF" errorLevel="M" />
+                    <QRCode type="svg" value={url || ' '} size={qr} bordered={false} color="#000000" bgColor="#FFFFFF" errorLevel="M" />
                 </div>
             </div>
             {tema === 'business' && <span className={styles.linkEtiqueta}>{t('side_events.share_link_label')}</span>}
-            <span className={styles.url} title={url}>{url.replace(/^https?:\/\/(www\.)?/, '')}</span>
+            <span className={styles.url} title={url}>{String(url ?? '').replace(/^https?:\/\/(www\.)?/, '')}</span>
             <div className={styles.botones} data-fila={enFila || undefined}>
                 <Button
                     className={`primarybutton--active ${styles.copiar}`}

@@ -161,7 +161,8 @@
     box-sizing: border-box;
 }
 
-.lugar[data-on] .radio {
+.lugar[data-on] .radio,
+.momento[data-on] .radio {
     border: 5px solid #29262D;
 }
 
@@ -188,4 +189,100 @@
 .insignia {
     margin-left: 8px;
     vertical-align: 2px;
+}
+
+/* Momentos editables del pase de una invitación en PDF (MomentosPase.jsx). */
+.momento {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+/* Sin tarjeta: los momentos se separan con una línea. */
+.momento + .momento {
+    padding-top: 12px;
+    border-top: 1px solid rgba(41, 38, 45, 0.08);
+}
+
+/* Campos de los momentos en píldora. */
+.pildora,
+.pildora:global(.ant-picker) {
+    border-radius: 99px !important;
+    padding-inline: 12px;
+    height: 32px;
+}
+
+.radioBoton {
+    flex-shrink: 0;
+    display: flex;
+    padding: 8px 0 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+}
+
+.momentoCampos {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.momentoFila {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.momentoHora {
+    flex: 0 0 112px;
+}
+
+.momentoQuitar {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 99px;
+    background: none;
+    color: #787878;
+    cursor: pointer;
+}
+
+.momentoQuitar:hover {
+    background: rgba(41, 38, 45, 0.06);
+    color: #29262D;
+}
+
+/* "Agregar momento": botón a lo ancho, en píldora como los campos. */
+.agregarMomento {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    height: 40px;
+    margin-top: 8px;
+    border: 1px solid rgba(41, 38, 45, 0.14);
+    border-radius: 99px;
+    background: rgba(41, 38, 45, 0.04);
+    color: #29262D;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.agregarMomento:hover {
+    background: rgba(41, 38, 45, 0.08);
+    border-color: rgba(41, 38, 45, 0.24);
+}
+
+.agregarMomento:active {
+    transform: scale(0.99);
 }
