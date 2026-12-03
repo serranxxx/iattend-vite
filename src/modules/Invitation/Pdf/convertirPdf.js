@@ -333,3 +333,28 @@ export const mejorarPdf = async ({ ficha, invitationID, onProgreso }) => {
     const file = new File([await res.blob()], ficha.fileName || 'invitacion.pdf', { type: 'application/pdf' })
     return subirPdf({ file, invitationID, onProgreso })
 }
+
+/**
+ * Texto que se puede leer del PDF (para que Lia saque sus datos al subirlo:
+ * leerDatosPdf.js). `fuente` = el File recién elegido o la URL de su
+ * original.pdf. Muchos PDF de Canva y similares no traen texto (todo es
+ * imagen): entonces devuelve '' y Lia lee las páginas como imagen.
+ */
+export const textoDelPdf = async (fuente, max = 15000) => {
+    const datos = fuente instanceof Blob
+        ? await fuente.arrayBuffer()
+        : await (await fetch(fuente)).arrayBuffer()
+    const pdfjs = await cargarPdfjs()
+    const tarea = pdfjs.getDocument({ data: new Uint8Array(datos) })
+    try {
+        const doc = await tarea.promise
+        let texto = ''
+        for (let n = 1; n <= Math.min(doc.numPages, MAX_PAGINAS) && texto.length < max; n++) {
+            const contenido = await (await doc.getPage(n)).getTextContent()
+            texto += contenido.items.map((it) => (it.str ?? '') + (it.hasEOL ? '\n' : ' ')).join('') + '\n'
+        }
+        return texto.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, max)
+    } finally {
+        tarea.destroy()
+    }
+}

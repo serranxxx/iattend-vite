@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { message } from 'antd'
-import { CloudUpload, FileText, Images, Link2, MousePointerClick, Palette, PenLine, Shapes, SlidersHorizontal, Ticket, WandSparkles } from 'lucide-react'
+import { ClipboardList, CloudUpload, FileText, Images, Link2, MousePointerClick, Palette, PenLine, Shapes, SlidersHorizontal, Ticket, WandSparkles } from 'lucide-react'
 import ReactHost from '../../../../components/Host/ReactHost'
 import { EditCanvas } from './EditCanvas'
 import { EditorShell } from '../../../Editor/EditorShell'
@@ -17,6 +17,7 @@ import { ElementsPanel } from './LayerPanels'
 import { AiTextPanel } from './AiTextPanel'
 import { WalletPanelInvitacion } from './WalletPanelInvitacion'
 import { LinkPanelInvitacion } from './LinkPanelInvitacion'
+import { InfoEventoPdf } from '../../Pdf/InfoEventoPdf'
 import { PdfToolPanel } from '../../Pdf/PdfToolPanel'
 import { BotonesPanel } from '../../Pdf/BotonesPanel'
 import { PdfBar } from '../../Pdf/PdfBar'
@@ -77,6 +78,9 @@ const TOOLS = [
     { id: 'uploads', icon: CloudUpload, Panel: UploadsPanel, grupo: 'recursos' },
     // Cómo llega por WhatsApp y qué imagen lleva el link (como en los Pops);
     // en PDF, también el nombre y la fecha del evento. LinkPanelInvitacion.jsx.
+    // Solo PDF: todo lo del evento como texto (itinerario, familia, vestimenta,
+    // regalos, hospedaje, avisos…) para Lia, el pase y el calendario. Pdf/InfoEventoPdf.jsx.
+    { id: 'info', icon: ClipboardList, Panel: InfoEventoPdf, soloPdf: true, grupo: 'gestion' },
     { id: 'link', icon: Link2, Panel: LinkPanelInvitacion, grupo: 'gestion' },
     // Simulador del pase de Apple Wallet de los invitados (foto, título, lugar principal).
     { id: 'wallet', icon: Ticket, Panel: WalletPanelInvitacion, grupo: 'gestion' },
@@ -739,7 +743,7 @@ export const EditorWorkspace = ({
                 tools={herramientas.filter((x) => x.id !== 'draw').map((x) => ({ ...x, title: t(`build_editor.tool_${x.id}`) }))}
                 // Diseño a media pantalla (la pieza se ve arriba); Elementos,
                 // Fotos, Subidos y Lia a pantalla completa; el pase en modal.
-                modos={{ design: 0.5, elements: 1, photos: 1, uploads: 1, ai: 1, wallet: 'modal', link: 'modal', pdf: 'modal', buttons: 0.5 }}
+                modos={{ design: 0.5, elements: 1, photos: 1, uploads: 1, ai: 1, wallet: 'modal', link: 'modal', info: 1, pdf: 'modal', buttons: 0.5 }}
                 activeTool={activeTool}
                 toolOpen={toolOpen}
                 onPickTool={pickTool}

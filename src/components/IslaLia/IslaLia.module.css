@@ -1,0 +1,147 @@
+/* Aviso de Lia estilo Dynamic Island (IslaLia.jsx). */
+.capa {
+    position: fixed;
+    top: 12px;
+    left: 0;
+    right: 0;
+    z-index: 3000;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+}
+
+/* Cerrada: una píldora chica (como la isla en reposo). Abierta: se estira
+   con un rebote de resorte, igual que la del iPhone. */
+.isla {
+    --resorte: cubic-bezier(0.34, 1.36, 0.64, 1);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-sizing: border-box;
+    max-width: 126px;
+    height: 37px;
+    padding: 0 12px;
+    overflow: hidden;
+    border-radius: 99px;
+    background: #000;
+    color: #fff;
+    font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+    transform: translateY(-6px) scale(0.92);
+    opacity: 0;
+    transition:
+        max-width 0.55s var(--resorte),
+        height 0.55s var(--resorte),
+        padding 0.55s var(--resorte),
+        transform 0.45s var(--resorte),
+        opacity 0.2s ease;
+}
+
+.isla[data-abierta] {
+    max-width: min(560px, calc(100vw - 32px));
+    height: 48px;
+    padding: 0 18px 0 12px;
+    transform: none;
+    opacity: 1;
+}
+
+.isla[data-saliendo] {
+    max-width: 126px;
+    height: 37px;
+    transform: translateY(-6px) scale(0.92);
+    opacity: 0;
+    transition:
+        max-width 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+        height 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+        transform 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+        opacity 0.3s ease 0.1s;
+}
+
+.icono {
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Orbe de Lia mientras trabaja: degradado que gira y late. */
+.orbe {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg, #8b5cf6, #3b82f6, #22d3ee, #a78bfa, #8b5cf6);
+    box-shadow: 0 0 14px rgba(139, 92, 246, 0.75);
+    animation: girar 2.4s linear infinite, latir 1.6s ease-in-out infinite;
+}
+
+.listo,
+.aviso {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: aparecer 0.4s var(--resorte);
+}
+
+.listo {
+    background: #30d158;
+    color: #000;
+}
+
+.aviso {
+    background: #ffd60a;
+    color: #000;
+}
+
+.texto {
+    min-width: 0;
+    font-size: 13.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0;
+    animation: entraTexto 0.35s ease 0.18s forwards;
+}
+
+/* Tres barritas que ondulan a la derecha (como la isla con audio). */
+.onda {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 16px;
+    margin-left: 2px;
+}
+
+.onda i {
+    display: block;
+    width: 3px;
+    height: 100%;
+    border-radius: 2px;
+    background: #a78bfa;
+    animation: onda 0.9s ease-in-out infinite;
+}
+
+.onda i:nth-child(2) { animation-delay: 0.15s; }
+.onda i:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes girar { to { transform: rotate(360deg); } }
+@keyframes latir { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.35); } }
+@keyframes aparecer { from { transform: scale(0.3); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes entraTexto { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes onda { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .isla,
+    .isla[data-saliendo] { transition: opacity 0.2s ease; }
+    .orbe,
+    .onda i,
+    .listo,
+    .aviso,
+    .texto { animation: none; opacity: 1; }
+}

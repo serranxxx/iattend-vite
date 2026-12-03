@@ -10,6 +10,9 @@ import { message } from 'antd'
 import { mejorarPdf, subirPdf } from './convertirPdf'
 import { zonasDeLinks } from './botonesPdf'
 import { carpetaDePdf } from './pdfsSubidos'
+import { leerDatosPdf } from './leerDatosPdf'
+import { aplicarDatosDelPdf } from './reglasInfoEventoPdf'
+import { mostrarIsla } from '../../../components/IslaLia/avisoIsla'
 
 const EVENTO = 'iattend-pdf-progreso'
 let progresoActual = null
@@ -72,6 +75,41 @@ export const avisoLinks = (ficha) => {
     return n ? ` ${n === 1 ? 'Su link ya funciona' : `Sus ${n} links ya funcionan`} (zonas transparentes en Botones).` : ''
 }
 
+// Lia lee el PDF (leerDatosPdf) y llena lo que está vacío en "Información del
+// evento" (aplicarDatosDelPdf: nunca pisa lo escrito). Solo si sigue siendo
+// el mismo PDF. Devuelve las secciones que llenó.
+export const llenarConLia = async ({ invitationID, ficha, file = null, setInvitation, setSaved, avisar = true }) => {
+    // Aviso estilo Dynamic Island (components/IslaLia).
+    const isla = avisar ? mostrarIsla({ estado: 'cargando', texto: 'Lia está leyendo tu PDF…' }) : null
+    try {
+        const datos = await leerDatosPdf({ invitationID, ficha, file })
+        // El updater corre en el siguiente render: lo que llenó llega por la promesa
+        // (con tope de 3 s por si el editor ya no está).
+        const llenados = await new Promise((resolver) => {
+            setTimeout(() => resolver([]), 3000)
+            setInvitation((prev) => {
+                if (carpetaDePdf(prev?.pdf) !== carpetaDePdf(ficha)) { resolver([]); return prev }
+                const r = aplicarDatosDelPdf(prev, datos)
+                resolver(r.llenados)
+                return r.llenados.length ? r.inv : prev
+            })
+        })
+        if (llenados.length) setSaved(false)
+        isla?.actualizar({
+            estado: 'listo',
+            duracion: 5500,
+            texto: llenados.length
+                ? `Lia llenó ${llenados.length} ${llenados.length === 1 ? 'dato' : 'datos'} de tu PDF · revísalos en Información del evento`
+                : 'Lia leyó tu PDF: no había nada vacío que llenar',
+        })
+        return llenados
+    } catch (e) {
+        console.error('Lia no pudo leer el PDF:', e)
+        isla?.actualizar({ estado: 'aviso', texto: 'Lia no pudo leer tu PDF · llénalo a mano', duracion: 5000 })
+        return []
+    }
+}
+
 export const useSubirPdf = ({ invitationID, setInvitation, setSaved }) => {
     const [progreso, setProgreso] = useState(progresoActual)
     const inputRef = useRef(null)
@@ -93,6 +131,9 @@ export const useSubirPdf = ({ invitationID, setInvitation, setSaved }) => {
             if (!ficha) return
             usarFichaPdf(setInvitation, setSaved, ficha)
             message.success(`${ficha.paginas} ${ficha.paginas === 1 ? 'página lista' : 'páginas listas'}.${avisoLinks(ficha)} Publica para que lo vean tus invitados.`)
+            // Lia lee el PDF y llena lo vacío de "Información del evento"
+            // (sin esperar: el PDF ya quedó; esto tarda unos segundos).
+            llenarConLia({ invitationID, ficha, file, setInvitation, setSaved })
         } catch (error) {
             console.error('Error al subir el PDF:', error)
             message.error(error?.message || 'No se pudo leer el PDF')

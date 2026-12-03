@@ -206,7 +206,8 @@
 
 /* Campos de los momentos en píldora. */
 .pildora,
-.pildora:global(.ant-picker) {
+.pildora:global(.ant-picker),
+.pildora:global(.ant-select) :global(.ant-select-selector) {
     border-radius: 99px !important;
     padding-inline: 12px;
     height: 32px;

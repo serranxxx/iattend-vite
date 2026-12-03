@@ -43,3 +43,22 @@ export const nuevoMomentoPase = () => ({
     url: '',
     principal: false,
 })
+
+// Zona horaria del evento de una invitación en PDF (`wallet.zona`): sus
+// momentos no tienen estado, así que el organizador la elige. La usan el pase
+// de Apple Wallet (backend datosPase.js → ZONAS_PDF, misma lista) y el
+// "agregar al calendario" de la página (iattend-events calendar.ts). Sin
+// elegir, la del centro (CDMX).
+export const ZONA_PASE_DEFAULT = 'America/Mexico_City'
+export const ZONAS_PASE = [
+    { value: 'America/Mexico_City', clave: 'centro' },
+    { value: 'America/Mazatlan', clave: 'pacifico' },
+    { value: 'America/Hermosillo', clave: 'sonora' },
+    { value: 'America/Tijuana', clave: 'noroeste' },
+    { value: 'America/Cancun', clave: 'sureste' },
+]
+export const zonaDePase = (invitation) => {
+    const zona = invitation?.wallet?.zona
+    return ZONAS_PASE.some((z) => z.value === zona) ? zona : ZONA_PASE_DEFAULT
+}
+

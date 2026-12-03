@@ -1,10 +1,10 @@
 import { useTranslation } from 'react-i18next'
-import { Input, TimePicker } from 'antd'
+import { Input, Select, TimePicker } from 'antd'
 import dayjs from 'dayjs'
 import { Plus, Trash2 } from 'lucide-react'
 import tp from './ToolPanels.module.css'
 import s from '../../../Editor/WalletPanel.module.css'
-import { indicePrincipalPase, marcarPrincipalPase, nuevoMomentoPase } from './reglasMomentosPase'
+import { indicePrincipalPase, marcarPrincipalPase, nuevoMomentoPase, ZONAS_PASE } from './reglasMomentosPase'
 
 /*
   Lista de momentos del pase de una invitación en PDF (panel "Pase digital"):
@@ -25,7 +25,7 @@ const aDayjs = (hora) => {
 }
 const aTexto = (d) => (d ? `${d.hour() % 12 || 12}:${String(d.minute()).padStart(2, '0')} ${d.hour() < 12 ? 'am' : 'pm'}` : '')
 
-export const MomentosPase = ({ momentos, onChange }) => {
+export const MomentosPase = ({ momentos, onChange, zona, onZona }) => {
     const { t } = useTranslation()
     // El marcado se ve aunque aún no tenga dirección (el pase solo lo toma
     // con dirección); sin marca, el automático.
@@ -38,6 +38,22 @@ export const MomentosPase = ({ momentos, onChange }) => {
     const agregar = () => onChange([...momentos, nuevoMomentoPase()])
 
     return (
+        <>
+        {/* Zona horaria del evento: sin ella el pase y el calendario toman la
+            hora de la Ciudad de México (un evento en Mazatlán salía 1 h antes). */}
+        {onZona && (
+            <div className={tp.group}>
+                <span className={tp.groupLabel}>{t('build_editor.wallet_zone')}</span>
+                <Select
+                    className={s.pildora}
+                    value={zona}
+                    onChange={onZona}
+                    popupMatchSelectWidth={false}
+                    options={ZONAS_PASE.map((z) => ({ value: z.value, label: t(`build_editor.wallet_zone_${z.clave}`) }))}
+                />
+                <span className={tp.hint}>{t('build_editor.wallet_zone_hint')}</span>
+            </div>
+        )}
         <div className={tp.group}>
             <span className={tp.groupLabel}>{t(conRadio ? 'build_editor.main_place' : 'build_editor.wallet_place')}</span>
             {momentos.length === 0 && <span className={tp.empty}>{t('build_editor.wallet_pdf_empty')}</span>}
@@ -85,6 +101,16 @@ export const MomentosPase = ({ momentos, onChange }) => {
                                             <Trash2 size={14} />
                                         </button>
                                     </div>
+                                    {/* Nombre del lugar (ej. Catedral de Mazatlán): Lia lo usa al
+                                        contestar dónde es cada momento. */}
+                                    <Input
+                                        size="small"
+                                        className={s.pildora}
+                                        value={m.lugar ?? ''}
+                                        placeholder={t('build_editor.wallet_pdf_venue')}
+                                        maxLength={80}
+                                        onChange={(e) => cambiar(i, { lugar: e.target.value })}
+                                    />
                                     <Input
                                         size="small"
                                         className={s.pildora}
@@ -111,5 +137,6 @@ export const MomentosPase = ({ momentos, onChange }) => {
             </button>
             <span className={tp.hint}>{t(conRadio ? 'build_editor.wallet_pdf_hint_main' : 'build_editor.wallet_pdf_hint')}</span>
         </div>
+        </>
     )
 }

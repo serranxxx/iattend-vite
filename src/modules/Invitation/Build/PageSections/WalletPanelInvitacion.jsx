@@ -3,7 +3,7 @@ import { WalletPanel } from '../../../Editor/WalletPanel'
 import { datosPaseVista, portadaDe, tituloPortada } from './datosPaseWallet'
 import { marcarPrincipal } from '../BuildSections/lugarPrincipal'
 import { esPdf } from '../../Pdf/pdfInvitacion'
-import { momentosDePase } from './reglasMomentosPase'
+import { momentosDePase, zonaDePase } from './reglasMomentosPase'
 import { MomentosPase } from './MomentosPase'
 
 /*
@@ -53,7 +53,7 @@ export const WalletPanelInvitacion = ({ invitation, setInvitation, setSaved, onP
             }}
             sinLugaresTexto={t('build_editor.wallet_no_places')}
             lugaresEditor={esPdf(invitation)
-                ? <MomentosPase momentos={momentosDePase(invitation)} onChange={(momentos) => patchWallet({ momentos })} />
+                ? <MomentosPase momentos={momentosDePase(invitation)} onChange={(momentos) => patchWallet({ momentos })} zona={zonaDePase(invitation)} onZona={(zona) => patchWallet({ zona })} />
                 : undefined}
         />
     )
