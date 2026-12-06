@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { SLIDES } from './adsSlides'
 import './ads-carousel.css'
 
-export const AdsCarousel = ({ onRegalar }) => {
+export const AdsCarousel = () => {
     const [activeIdx, setActiveIdx] = useState(0)
 
     useEffect(() => {
@@ -28,7 +28,6 @@ export const AdsCarousel = ({ onRegalar }) => {
                         {slide.cta && (
                             <button
                                 className="ads-cta"
-                                onClick={() => slide.id === 'regalo' && onRegalar?.()}
                             >
                                 {slide.cta.label}
                             </button>

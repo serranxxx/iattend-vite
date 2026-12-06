@@ -14,10 +14,8 @@ const AVANCE_MS = 6000
  * "Ver invitación" (entra a su dashboard, como "Comenzar") y "Compartir".
  * Los altos van en vh para que toda la sección quepa en pantalla sin scroll.
  */
-// `onRegalar`: la slide de regalo abre "Regala I attend" (clientes, como el
-// AdsCarousel de antes).
 // `completo`: sin invitación de ejemplo (clientes), el carrusel llena todo el alto.
-export const PlannerExplore = ({ ejemplo, renderInvitationCard, onVer, onCompartir, onRegalar, completo = false }) => {
+export const PlannerExplore = ({ ejemplo, renderInvitationCard, onVer, onCompartir, completo = false }) => {
     const { t } = useTranslation()
     const [activa, setActiva] = useState(0)
     // Fotos del carrusel ya descargadas: aparecen suave en vez de pintarse a
@@ -40,8 +38,6 @@ export const PlannerExplore = ({ ejemplo, renderInvitationCard, onVer, onCompart
                         key={slide.id}
                         className={`${styles.slide} ${i === activa ? styles.slideActiva : ''}`}
                         aria-hidden={i !== activa}
-                        onClick={slide.id === 'regalo' && onRegalar ? onRegalar : undefined}
-                        style={slide.id === 'regalo' && onRegalar ? { cursor: 'pointer' } : undefined}
                     >
                         <img
                             src={slide.img}

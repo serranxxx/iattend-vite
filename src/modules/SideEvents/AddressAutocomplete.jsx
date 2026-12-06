@@ -1,8 +1,16 @@
 import { useEffect, useRef } from 'react'
 
-const GOOGLE_API_KEY = 'AIzaSyBZ8NLpvAl4DiTeE2gYekBqhmSZFx43R0M'
+// Llave de navegador de Google Maps (Places). Una llave de la API de Maps
+// JavaScript siempre llega al navegador: va en el entorno (VITE_GOOGLE_MAPS_KEY)
+// y en la consola de Google se restringe a los dominios de I attend y a la
+// API de Places / Maps JavaScript.
+const GOOGLE_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_KEY
 
 const loadGoogleMaps = (callback) => {
+    if (!GOOGLE_API_KEY) {
+        console.warn('Falta VITE_GOOGLE_MAPS_KEY: el buscador de direcciones no se carga.')
+        return
+    }
     if (window.google?.maps?.places) {
         callback()
         return

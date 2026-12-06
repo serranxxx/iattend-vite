@@ -213,21 +213,6 @@ export function generateSimpleId() {
     return result;
 }
 
-const key = "AIzaSyBZ8NLpvAl4DiTeE2gYekBqhmSZFx43R0M"
-
-export function simpleaddress(direccion, numero, colonia, codigoPostal, ciudad, estado) {
-    const direccionCompleta = `${direccion} ${numero}, ${colonia}, ${codigoPostal}, ${ciudad}, ${estado}, Mexico`;
-    const direccionCodificada = encodeURIComponent(direccionCompleta);
-
-    const urlMapaGenerado = `https://maps.googleapis.com/maps/api/staticmap?center=${direccionCodificada}&zoom=17&size=800x1000&sensor=false&markers=${direccionCodificada}&scale=2&key=${key}`;
-
-    // console.log('Generated URL:', urlMapaGenerado);  // Agrega este console.log para verificar la URL
-    return urlMapaGenerado;
-}
-
-
-
-
 // Sombra de los textos de la portada de un side event (título, fecha y
 // lugar), de 0 (sin sombra) a 100. `undefined` = la sombra de siempre (la
 // pone el CSS). Contraparte en iattend-events/src/helpers/functions.ts.

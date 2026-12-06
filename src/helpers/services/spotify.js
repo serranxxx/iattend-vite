@@ -1,35 +1,15 @@
-// Búsqueda de canciones con la API oficial de Spotify (client credentials).
-// Extraído de BuildGenerals para poder reusarlo desde el editor del Save the
-// Date sin duplicar el manejo del token.
+import axios from 'axios'
 
-const _spotifyTokenCache = { token: null, expiry: 0 };
-
-async function getSpotifyToken() {
-    if (_spotifyTokenCache.token && Date.now() < _spotifyTokenCache.expiry) {
-        return _spotifyTokenCache.token;
-    }
-    const clientId = import.meta.env.VITE_SPOTIFY_CLIENT_ID;
-    const clientSecret = import.meta.env.VITE_SPOTIFY_CLIENT_SECRET;
-    const res = await fetch('https://accounts.spotify.com/api/token', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            Authorization: 'Basic ' + btoa(`${clientId}:${clientSecret}`),
-        },
-        body: 'grant_type=client_credentials',
-    });
-    const data = await res.json();
-    _spotifyTokenCache.token = data.access_token;
-    _spotifyTokenCache.expiry = Date.now() + (data.expires_in - 60) * 1000;
-    return data.access_token;
-}
-
+// Búsqueda de canciones de Spotify. El secreto de la app de Spotify vive solo
+// en el backend: el navegador pide la búsqueda a `GET /api/spotify/search`,
+// que obtiene el token (client credentials) y responde con los tracks tal como
+// los da Spotify (`tracks.items`). Lo usan BuildGenerals, SongBar, el Save the
+// Date y la canción de un Pop (también en /crear-pop, sin sesión).
 export async function searchSpotifyTracks(query) {
-    const token = await getSpotifyToken();
-    const res = await fetch(
-        `https://api.spotify.com/v1/search?q=${encodeURIComponent(query)}&type=track&limit=5`,
-        { headers: { Authorization: `Bearer ${token}` } }
-    );
-    const data = await res.json();
-    return data.tracks?.items ?? [];
+    const q = (query ?? '').trim()
+    if (!q) return []
+    const { data } = await axios.get(`${import.meta.env.VITE_API_URL}/api/spotify/search`, {
+        params: { q, limit: 5 },
+    })
+    return data?.items ?? data?.tracks?.items ?? []
 }

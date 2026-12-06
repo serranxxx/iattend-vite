@@ -4,10 +4,8 @@ import { toFirstString } from '../../helpers/invitation/newInvitation';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { appContext } from '../../context';
-import { RegalaIAttend } from '../../components/RegalaIAttend/RegalaIAttend';
-import { ArrowRight, ClipboardList, FlaskConical, Gift, QrCode, Send, Share, Zap } from 'lucide-react';
+import { ArrowRight, ClipboardList, FlaskConical, QrCode, Send, Share, Zap } from 'lucide-react';
 import { NewInvitationDrawer } from '../../components/Create/NewInvitationDrawer';
-import { GiftDrawer } from '../../components/Gift/GiftDrawer';
 import { useTranslation } from 'react-i18next';
 import { OnboardingWizard } from '../PreviewMood/OnboardingWizard';
 import { useOnboardingDemoData } from '../PreviewMood/useOnboardingDemoData';
@@ -41,8 +39,6 @@ export const InvitationsPage = () => {
     const { logout, logged } = useContext(appContext)
     const sessions = JSON.parse(localStorage.getItem("session"));
     const [visible, setVisible] = useState(false)
-    const [giftVisible, setGiftVisible] = useState(false)
-    const [regalaVisible, setRegalaVisible] = useState(false)
     const [onboardingOpen, setOnboardingOpen] = useState(false)
     const { invitation: demoInvitation, buttons: demoButtons, invitationID: demoInvitationID } = useOnboardingDemoData()
 
@@ -396,8 +392,6 @@ export const InvitationsPage = () => {
     const modales = (
         <>
             <NewInvitationDrawer visible={visible} setVisible={setVisible} user={{ user_id: sessions?.user?.uid, user_email: sessions?.user?.email }} refreshInvitations={getNewInvitations} />
-            <RegalaIAttend visible={regalaVisible} onClose={() => setRegalaVisible(false)} />
-            <GiftDrawer visible={giftVisible} setVisible={setGiftVisible} />
             <OnboardingWizard
                 open={onboardingOpen && !!demoInvitation}
                 onClose={() => setOnboardingOpen(false)}
@@ -436,7 +430,6 @@ export const InvitationsPage = () => {
                 onPopParaCliente={isPlanner ? () => setAltaEvento('pop-cliente') : undefined}
                 onEnviarACliente={isPlanner ? setPorEnviar : undefined}
                 onEventoPersonal={() => navigate('/checkout')}
-                onRegalar={() => setRegalaVisible(true)}
                 onTour={() => setOnboardingOpen(true)}
                 // Desde Pops, de vuelta al login de Pops.
                 onLogout={() => { const enPops = new URLSearchParams(window.location.search).get('espacio') === 'pops'; logout(); navigate(enPops ? '/login?espacio=pops' : '/login') }}

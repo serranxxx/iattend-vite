@@ -133,7 +133,7 @@ const pintarPie = (hoja, ancho) => {
     const r = hoja.lastRow.number + 2
     hoja.mergeCells(r, 1, r, ancho)
     const c = hoja.getCell(r, 1)
-    c.value = 'Hecho con I attend · iattend.site'
+    c.value = 'Hecho con I attend · iattend.mx'
     c.font = letra({ size: 9, italic: true, color: { argb: C.gris } })
     c.alignment = { indent: 1 }
 }

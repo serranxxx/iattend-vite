@@ -20,8 +20,10 @@ import {
 import { formatClabe, formatCurrency } from './salesFormat'
 import styles from './VendorNewSale.module.css'
 
-const PLANS = ['PRO', 'Lite']
-const DEFAULT_PRICE = { PRO: 3999, Lite: 2899 }
+// Lo que puede vender un vendedor (dic 2026): PRO, Lite y Paperless. Los Pops
+// ya no se venden. Precios de lista de respaldo (los de Stripe live).
+const PLANS = ['PRO', 'Lite', 'Paperless']
+const DEFAULT_PRICE = { PRO: 3999, Lite: 2899, Paperless: 849 }
 const DISCOUNT_OPTIONS = [0, 5, 10, 15, 20]
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
