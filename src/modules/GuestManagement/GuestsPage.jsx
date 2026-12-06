@@ -986,9 +986,8 @@ export default function GuestsPage() {
                 { headers: await supabaseAuthHeaders() }
             );
             if (response.data.ok) {
-                if (!retry) {
-                    onUpdateCredits()
-                }
+                // El backend ya cobró el envío: solo se vuelve a leer el saldo.
+                refrescarCreditos()
                 setCreditSuccess()
                 // El backend ya insertó el dispatch (status: 'processing') antes de
                 // responder — no hay que esperar al realtime para verlo reflejado.
@@ -1005,52 +1004,22 @@ export default function GuestsPage() {
         }
     };
 
-    const onUpdateCredits = async () => {
-        // 1. Obtener créditos actuales
+    // Los créditos de WhatsApp los cobra el backend al enviar (individual,
+    // lote y recordatorios) con una RPC atómica que solo resta si alcanza, y
+    // el worker reembolsa lo que no salió. El navegador ya no lee, resta ni
+    // escribe invitations.credits: solo vuelve a leer el saldo para mostrarlo.
+    const refrescarCreditos = async () => {
         const { data, error } = await supabase
             .from('invitations')
             .select('credits')
             .eq('id', id)
             .maybeSingle()
 
-        if (error) {
-            console.error('Error al obtener créditos:', error)
+        if (error || !data) {
+            console.error('Error al leer créditos:', error)
             return
         }
-
-        if (!data) {
-            console.error('No se encontró la invitación')
-            return
-        }
-
-        const currentCredits = data.credits ?? 0
-
-        // 2. Validar créditos disponibles
-        if (currentCredits <= 0) {
-            console.warn('No hay créditos disponibles')
-            return
-        }
-
-        // 3. Restar un crédito
-        const newCredits = currentCredits - 1
-
-        // 4. Guardar créditos actualizados
-        const { data: updateCredits, error: updateError } = await supabase
-            .from('invitations')
-            .update({ credits: newCredits })
-            .eq('id', id)
-            .select()
-
-        if (updateError) {
-            console.error('Error al actualizar créditos:', updateError)
-            return
-        }
-
-        // console.log('update credits: ', updateCredits)
-
-        setCredits(updateCredits?.[0]?.credits ?? newCredits)
-
-        // console.log('Créditos actualizados correctamente:', newCredits)
+        setCredits(data.credits ?? 0)
     }
 
     // ── Recordatorios manuales de WhatsApp (Fase 1) ──────────────────────────
@@ -1187,8 +1156,8 @@ export default function GuestsPage() {
             );
 
             if (response.data.ok) {
-                // Cobrar solo tras éxito: si el envío falla, no se descuenta.
-                onUpdateCredits()
+                // El backend cobra el recordatorio: solo se vuelve a leer el saldo.
+                refrescarCreditos()
                 setCreditSuccess()
                 // El backend ya incrementó reminder_count/last_reminder_at en el
                 // principal — refrescar guests para ver el contador actualizado.
@@ -1538,35 +1507,8 @@ export default function GuestsPage() {
         },
     })
 
-    // Reserva de créditos del lote: un solo UPDATE (leer y restar N), en vez de
-    // N descuentos. El backend reembolsa los fallidos al cerrar el lote.
-    const onReserveCredits = async (amount) => {
-        const { data, error } = await supabase
-            .from('invitations')
-            .select('credits')
-            .eq('id', id)
-            .maybeSingle()
-
-        if (error || !data) {
-            console.error('Error al reservar créditos:', error)
-            return
-        }
-
-        const newCredits = Math.max((data.credits ?? 0) - amount, 0)
-        const { error: updateError } = await supabase
-            .from('invitations')
-            .update({ credits: newCredits })
-            .eq('id', id)
-
-        if (updateError) {
-            console.error('Error al reservar créditos:', updateError)
-            return
-        }
-        setCredits(newCredits)
-    }
-
-    // Crea el lote en el backend (202 inmediato — la cola se procesa allá) y
-    // reserva los créditos. El progreso llega por polling a la tabla del lote.
+    // Crea el lote en el backend (202 inmediato — la cola se procesa allá); el
+    // backend cobra los créditos. El progreso llega por polling a la tabla del lote.
     const onBulkSend = async () => {
         if (hasPendingInfo) {
             message.warning('Completa la información pendiente de tu invitación antes de enviar.')
@@ -1604,7 +1546,7 @@ export default function GuestsPage() {
             )
 
             if (response.data.ok) {
-                await onReserveCredits(items.length)
+                await refrescarCreditos()
                 setActiveBatch({
                     id: response.data.data.batchId,
                     total: items.length,
@@ -1629,8 +1571,8 @@ export default function GuestsPage() {
 
     // Recordatorios (comunicados): el panel manda los parámetros ya resueltos
     // por titular; el backend arma la plantilla y crea un lote kind='reminder'
-    // en la misma cola del envío masivo. Se reservan los créditos de los que el
-    // backend aceptó; los fallidos se reembolsan al cerrar el lote.
+    // en la misma cola del envío masivo. El backend cobra los créditos de los que
+    // aceptó y reembolsa los fallidos al cerrar el lote.
     // Devuelve { batchId, total } del lote creado, o null si no se creó. Que el
     // lote se cree no quiere decir que salió: el resultado real llega por el
     // polling de activeBatch (el panel lo muestra).
@@ -1651,7 +1593,7 @@ export default function GuestsPage() {
             )
             if (!response.data.ok) return null
             const { batchId, total } = response.data.data
-            await onReserveCredits(total)
+            await refrescarCreditos()
             setActiveBatch({ id: batchId, total, sent: 0, failed: 0, status: 'processing', kind: 'reminder' })
             setListSel(new Set())
             return { batchId, total }

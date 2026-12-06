@@ -32,6 +32,7 @@ import { pendientes } from './supportTickets'
 import { crearFiltroDePrueba, esEventoActivo } from './adminConstants'
 import './admin-tokens.css'
 import styles from './AdminShell.module.css'
+import { useSesionVerificada } from '../../router/useSesionVerificada'
 
 dayjs.locale('es')
 
@@ -173,10 +174,21 @@ const resolverRuta = (tab, sub) => {
     return [tab, SUBTABS[tab]?.some(s => s.key === pestana) ? pestana : null]
 }
 
+// Espera a la sesión verificada antes de montar el panel: la pestaña inicial
+// (p. ej. ?tab=ventas, reservada al dueño) se decide en el primer render.
 export const AdminLayout = () => {
+    const { estado, user } = useSesionVerificada()
+    if (estado === 'cargando') return null
+    return <AdminLayoutPanel usuarioVerificado={user} />
+}
+
+const AdminLayoutPanel = ({ usuarioVerificado }) => {
     const navigate = useNavigate()
     const session = JSON.parse(localStorage.getItem('session'))
-    const esDuenio = session?.user?.email === CORREO_DEL_DUENIO
+    // "Solo el dueño" con el correo de la sesión de Supabase, no el de
+    // localStorage (que se puede editar). El backend cierra lo mismo con
+    // validarDuenio.
+    const esDuenio = usuarioVerificado?.email === CORREO_DEL_DUENIO
 
     // Las pantallas reservadas se filtran en tres sitios y con la misma regla:
     // el rail, la barra de abajo en móvil y el `switch` que decide qué se

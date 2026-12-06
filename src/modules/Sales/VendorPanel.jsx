@@ -13,7 +13,7 @@ import {
 import { estadoBar, formatCurrency, initials } from './salesFormat'
 import styles from './VendorPanel.module.css'
 
-const PLANS = ['PRO', 'Lite']
+const PLANS = ['PRO', 'Lite', 'Paperless']
 
 const resolveBaseLink = (stripeLinks, plan) => stripeLinks?.[`${plan}_0`] || stripeLinks?.[plan]
 

@@ -66,8 +66,8 @@ import { ESPACIO_GUARDADO, claveSeccion } from '../../helpers/invitation/espacio
  *
  * `esCliente`: el mismo layout para una cuenta de cliente (InvitationsPage lo
  * usa para todos): sin Clientes, Dashboard, Administrador, "¿Te falta algo?"
- * ni invitación de ejemplo; Explora es solo el carrusel (con su slide de
- * regalo, `onRegalar`) y Eventos son todas sus invitaciones.
+ * ni invitación de ejemplo; Explora es solo el carrusel y Eventos son todas
+ * sus invitaciones.
  */
 // Espacio y sección van en la URL (?espacio=pops, Weddings = sin parámetro;
 // ?seccion=clients|own, Inicio = sin parámetro) para compartir el link directo
@@ -96,7 +96,7 @@ export const PlannerLayout = ({
     esCliente = false,
     greeting, user, invitations, beneficios, esDeCliente, renderInvitationCard,
     view, onViewChange, dashboard, setFilterSlot, loading,
-    onComprar, onComprarPop, onGratis, onGratisPop, onEventoPersonal, onRegalar, onTour, onLogout, onAbrir, onCompartir,
+    onComprar, onComprarPop, onGratis, onGratisPop, onEventoPersonal, onTour, onLogout, onAbrir, onCompartir,
     onPopParaCliente, onEnviarACliente,
 }) => {
     const { t, i18n } = useTranslation()
@@ -529,7 +529,6 @@ export const PlannerLayout = ({
                 : activa.key === 'test' ? (
                     <PlannerExplore
                         ejemplo={esCliente ? undefined : activa.items[0]}
-                        onRegalar={esCliente ? onRegalar : undefined}
                         completo={esCliente}
                         renderInvitationCard={renderInvitationCard}
                         onVer={() => onAbrir(activa.items[0])}

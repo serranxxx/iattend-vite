@@ -1,21 +1,12 @@
-
 import { Navigate } from 'react-router-dom'
+import { useSesionVerificada } from './useSesionVerificada'
 
+// /admin y sus laboratorios: solo el rol Administration, leído de la sesión
+// de Supabase y de `profiles` (no de localStorage).
 export const AdminHOC = ({ children }) => {
-
-    const session = JSON.parse(localStorage.getItem("session"));
-
-    if (session?.logged) {
-        if (session?.user) {
-            return (session.user?.role === 'Administration')
-                ? children
-                : <Navigate to="/" />
-        } else {
-            return <Navigate to="/" />
-        }
-    } else {
-        return <Navigate to="/" />
-    }
-
-
+    const { estado, role } = useSesionVerificada()
+    if (estado === 'cargando') return null
+    return estado === 'ok' && role === 'Administration'
+        ? children
+        : <Navigate to="/" replace />
 }

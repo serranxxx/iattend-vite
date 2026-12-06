@@ -17,15 +17,18 @@ const DashboardChat = () => {
 }
 
 const DashboardLayout = () => (
-  <DashboardRealtimeProvider>
-    <Outlet />
-  </DashboardRealtimeProvider>
+  <RequireSession>
+    <DashboardRealtimeProvider>
+      <Outlet />
+    </DashboardRealtimeProvider>
+  </RequireSession>
 )
 
 import { InvitationsPage } from '../pages/Board/InvitationsPage'
 import { PageNotFound } from '../pages/Extras/PageNotFound'
 import { AdminHOC } from './AdminHOC'
 import { RequireSalesOrAdmin } from './RequireSalesOrAdmin'
+import { RequireSession } from './RequireSession'
 import { AdminPage } from '../pages/Admin/AdminPage'
 import { TextureLabPage } from '../pages/Admin/TextureLabPage'
 import { FontLabPage } from '../pages/Admin/FontLabPage'

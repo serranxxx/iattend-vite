@@ -2,6 +2,7 @@ import { appContext } from "./AuthContext"
 import { authReducer } from "./authReducer"
 import { types } from "./types"
 import { useReducer } from "react"
+import { supabase } from "../lib/supabase"
 
 const init = () => {
 
@@ -47,8 +48,17 @@ export const AppProvider = ({ children }) => {
             type: types.LOGOUT,
 
         }
-        localStorage.clear();
+        // La app sale de inmediato; la sesión de Supabase se cierra en el
+        // servidor (signOut revoca el refresh token de este dispositivo) y
+        // después se limpia el resto. signOut necesita el token que está en
+        // localStorage: por eso no se borra todo antes.
+        localStorage.removeItem('logged')
+        localStorage.removeItem('user')
+        localStorage.removeItem('session')
         dispatch(action)
+        supabase.auth.signOut({ scope: 'local' })
+            .catch((error) => console.error('No se pudo cerrar la sesión de Supabase:', error))
+            .finally(() => localStorage.clear())
     }
 
     const set_invitation_id = (invitaion_id = null) => {

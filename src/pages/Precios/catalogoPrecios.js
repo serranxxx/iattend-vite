@@ -9,6 +9,9 @@
 // `meses`: se puede pagar a meses (hasta ese plazo; el cliente lo elige en
 // Stripe). `mismoPrecio`: cuesta lo mismo de contado o a meses. `pops`: Pops
 // que incluye (para "$450 por Pop").
+// Ya no se venden Pops sueltos ni Buckets (dic 2026): los Pops son Free o
+// Pops+ (suscripción, se paga desde la app de Pops), así que no hay categoría
+// Pops aquí.
 
 // Ruta pública del catálogo. El id solo la hace difícil de adivinar: viaja en
 // el bundle, así que no es un secreto. Para cambiarla, cambiar el id aquí.
@@ -37,28 +40,6 @@ export const CATALOGO = [
               productId: 'prod_ThrfQpVr7gTuLS', priceId: 'price_1SkRvtAAdNlITNVbj8BA6F2Q',
               imagen: 'https://files.stripe.com/links/MDB8YWNjdF8xU2M2ZDVBQWRObElUTlZifGZsX2xpdmVfSlhiWDJ4YUNmV0M3YTJFUFROOWpSTVk200sk3JgHpM',
               link: 'https://buy.stripe.com/6oUdR8fti00hfGv6Lwd7q0f' },
-          ],
-        },
-      ],
-    },
-    {
-      clave: 'pops',
-      grupos: [
-        {
-          titulo: null,
-          productos: [
-            { id: 'pops.individual', nombre: 'Pop', monto: 549, pops: 1,
-              productId: 'prod_VQ1P4AEuKpGcSY', priceId: 'price_1UPBMpAAdNlITNVbsMytTDx4',
-              imagen: 'https://files.stripe.com/links/MDB8YWNjdF8xU2M2ZDVBQWRObElUTlZifGZsX2xpdmVfdzJtaXVzaEU0N2J0VHBtRjBscndoOGZ600nxYcVVfQ',
-              link: 'https://buy.stripe.com/6oU4gygxm14l0LB0n8d7q0g' },
-            { id: 'pops.bucket_5', nombre: 'Bucket 5 Pops', monto: 2249, pops: 5,
-              productId: 'prod_VbRxwmHXwYccpu', priceId: 'price_1UaH4PAAdNlITNVbL15skW9Y',
-              imagen: 'https://files.stripe.com/links/MDB8YWNjdF8xU2M2ZDVBQWRObElUTlZifGZsX2xpdmVfUmpNNzdVcjdVZkV4NWVvVFgyUGZrNjRu00CxVf8WNW',
-              link: 'https://buy.stripe.com/bJe14m3KA28p65V0n8d7q0u' },
-            { id: 'pops.bucket_10', nombre: 'Bucket 10 Pops', monto: 4000, pops: 10, meses: 12, mismoPrecio: true,
-              productId: 'prod_VbRy89kVxXQ6on', priceId: 'price_1UaHjdAAdNlITNVbv6j6JQKZ',
-              imagen: 'https://files.stripe.com/links/MDB8YWNjdF8xU2M2ZDVBQWRObElUTlZifGZsX2xpdmVfR0xvVnY0S29YeEdHSHVtUDR6Nm9VRW5k00f9LW2Dhr',
-              link: 'https://buy.stripe.com/9B6bJ0fti6oF51R6Lwd7q0x' },
           ],
         },
       ],

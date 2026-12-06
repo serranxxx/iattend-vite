@@ -753,9 +753,9 @@ export const SideEvents = ({ invitado = false }) => {
             );
 
             if (response.data.ok) {
-                // Cobrar solo tras éxito; el backend ya actualizó los contadores
-                // en side_events_guests.
-                await onUpdateCredits()
+                // El backend cobra y ya actualizó los contadores en
+                // side_events_guests: solo se vuelve a leer el saldo.
+                await refrescarCreditos()
                 setCreditSuccess()
                 getGuests()
             }
@@ -930,27 +930,11 @@ export const SideEvents = ({ invitado = false }) => {
         },
     })
 
-    // Reserva de créditos del lote en un solo UPDATE; el backend reembolsa los
-    // fallidos al cerrar el lote.
-    // Pop: resta de un solo golpe (RPC consume_side_event_credits,
-    // migración 2026-10-10g del backend). null = el RPC aún no existe y se
-    // sigue con leer y escribir.
-    const consumirCreditosPop = async (amount) => {
-        const { data, error } = await supabase.rpc('consume_side_event_credits', { p_side_event_id: Number(popId), p_amount: amount })
-        if (error) {
-            if (error.code !== 'PGRST202') console.error('Error al descontar créditos del Pop:', error)
-            return error.code === 'PGRST202' ? null : credits
-        }
-        const restantes = Array.isArray(data) ? data[0] : data
-        setCredits(restantes ?? 0)
-        // El contador de la barra (CreditController) no recibe Realtime de
-        // side_events: se le avisa directo con el saldo nuevo.
-        window.dispatchEvent(new CustomEvent(EVENTO_CREDITOS_POP, { detail: { id: String(popId), credits: restantes ?? 0 } }))
-        return restantes ?? 0
-    }
-
-    const onReserveCredits = async (amount) => {
-        if (esPop && (await consumirCreditosPop(amount)) != null) return
+    // Los créditos de WhatsApp los cobra el backend al enviar (individual,
+    // lote y recordatorios; en un Pop de side_events.credits, en un side event
+    // de boda de invitations.credits) y el worker reembolsa lo que no salió.
+    // El navegador ya no resta ni escribe créditos: solo vuelve a leer el saldo.
+    const refrescarCreditos = async () => {
         const { data, error } = await supabase
             .from(creditsTable)
             .select('credits')
@@ -958,21 +942,14 @@ export const SideEvents = ({ invitado = false }) => {
             .maybeSingle()
 
         if (error || !data) {
-            console.error('Error al reservar créditos:', error)
+            console.error('Error al leer créditos:', error)
             return
         }
-
-        const newCredits = Math.max((data.credits ?? 0) - amount, 0)
-        const { error: updateError } = await supabase
-            .from(creditsTable)
-            .update({ credits: newCredits })
-            .eq('id', creditsOwnerId)
-
-        if (updateError) {
-            console.error('Error al reservar créditos:', updateError)
-            return
-        }
-        setCredits(newCredits)
+        const saldo = data.credits ?? 0
+        setCredits(saldo)
+        // El contador de la barra (CreditController) no recibe Realtime de
+        // side_events: se le avisa directo con el saldo nuevo.
+        if (esPop) window.dispatchEvent(new CustomEvent(EVENTO_CREDITOS_POP, { detail: { id: String(popId), credits: saldo } }))
     }
 
     const onBulkSend = async () => {
@@ -1007,7 +984,7 @@ export const SideEvents = ({ invitado = false }) => {
             )
 
             if (response.data.ok) {
-                await onReserveCredits(items.length)
+                await refrescarCreditos()
                 setActiveBatch({
                     id: response.data.data.batchId,
                     total: items.length,
@@ -1026,8 +1003,8 @@ export const SideEvents = ({ invitado = false }) => {
     }
 
     // Recordatorios de un Pop (Pops+, el mismo panel y lote de la boda:
-    // POST /api/whats/reminders/bulk con sideEventId). Se reservan los
-    // créditos que el backend aceptó; los fallidos se reembolsan al cerrar.
+    // POST /api/whats/reminders/bulk con sideEventId). El backend cobra los
+    // créditos que aceptó y reembolsa los fallidos al cerrar.
     const onSendRemindersPop = async (template, reminderItems) => {
         if (activeBatch?.status === 'processing') {
             message.warning(t('reminders.batch_in_progress'))
@@ -1041,7 +1018,7 @@ export const SideEvents = ({ invitado = false }) => {
             )
             if (!response.data.ok) return null
             const { batchId, total } = response.data.data
-            await onReserveCredits(total)
+            await refrescarCreditos()
             setActiveBatch({ id: batchId, total, sent: 0, failed: 0, status: 'processing', kind: 'reminder' })
             return { batchId, total }
         } catch (error) {
@@ -2134,10 +2111,8 @@ export const SideEvents = ({ invitado = false }) => {
                     { headers: await supabaseAuthHeaders() }
                 );
                 if (response.data.ok) {
-                    // Un reintento no consume créditos (igual que en GuestsPage)
-                    if (!retry) {
-                        await onUpdateCredits()
-                    }
+                    // El backend decide si el envío cobra: solo se vuelve a leer el saldo.
+                    await refrescarCreditos()
                     setCreditSuccess()
                     onSendInvitation(guest)
 
@@ -2739,55 +2714,6 @@ export const SideEvents = ({ invitado = false }) => {
 
         setReadyToAdd([])
         getGuests()
-    }
-
-    const onUpdateCredits = async () => {
-        if (esPop && (await consumirCreditosPop(1)) != null) return
-        // 1. Obtener créditos actuales
-        const { data, error } = await supabase
-            .from(creditsTable)
-            .select('credits')
-            .eq('id', creditsOwnerId)
-            .maybeSingle()
-
-        if (error) {
-            console.error('Error al obtener créditos:', error)
-            return
-        }
-
-        if (!data) {
-            console.error('No se encontró la invitación')
-            return
-        }
-
-        const currentCredits = data.credits ?? 0
-
-        // 2. Validar créditos disponibles
-        if (currentCredits <= 0) {
-            console.warn('No hay créditos disponibles')
-            return
-        }
-
-        // 3. Restar un crédito
-        const newCredits = currentCredits - 1
-
-        // 4. Guardar créditos actualizados
-        const { data: updateCredits, error: updateError } = await supabase
-            .from(creditsTable)
-            .update({ credits: newCredits })
-            .eq('id', creditsOwnerId)
-            .select()
-
-        if (updateError) {
-            console.error('Error al actualizar créditos:', updateError)
-            return
-        }
-
-        // console.log('update credits: ', updateCredits)
-
-        setCredits(updateCredits[0].credits ?? credits)
-
-        // console.log('Créditos actualizados correctamente:', newCredits)
     }
 
     const truncate = (text, max = 50) =>

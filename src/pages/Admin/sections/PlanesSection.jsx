@@ -11,7 +11,7 @@ import { DescriptionEditor } from './DescriptionEditor'
 import styles from './PlanesSection.module.css'
 
 // Catálogo de planes (tabla `plans`). Lo que se edita aquí es exactamente lo
-// que pintan la tarjeta de /about/pricing en iattend-next, el checklist de
+// que pintan la tarjeta de iattend.mx/about/pricing (iattend-next), el checklist de
 // /checkout y el selector de planes de la app, y lo que se copia a cada
 // invitación NUEVA al crearse. Las existentes guardan su propia copia
 // (`credits_included`, `side_events_included`, `photo_wall_included`): bajar
@@ -26,7 +26,7 @@ const CAMPOS = [
 const LISTAS = new Set(['features', 'highlights'])
 
 const SECCIONES = {
-    landing: { titulo: 'Landing', detalle: 'Tarjeta en iattend.site/about/pricing' },
+    landing: { titulo: 'Landing', detalle: 'Tarjeta en iattend.mx/about/pricing' },
     checkout: { titulo: 'Checkout', detalle: 'Selector de plan y checklist en /checkout' },
     app: { titulo: 'Selector en la app', detalle: 'Alta de invitación y contratar desde una invitación free' },
 }

@@ -125,19 +125,6 @@ export const handleCreateFree = async (invitation) => {
     return res.data;
 };
 
-export const handleCheckoutGift = async (senderName, recipientName, email, giftMessage, priceId) => {
-    try {
-        const response = await axios.post(
-            `${import.meta.env.VITE_API_URL}/api/payment/create-checkout-gift`,
-            { senderName, recipientName, email, giftMessage, priceId },
-            { headers: await supabaseAuthHeaders() }
-        );
-        window.location.href = response.data.url;
-    } catch (error) {
-        console.error("Error al iniciar regalo:", error.response?.data || error.message);
-    }
-};
-
 // ── Stripe price IDs ─────────────────────────────────────────────────────────
 // Single source of truth. Update here when changing prices in Stripe.
 export const PRICE_IDS = {

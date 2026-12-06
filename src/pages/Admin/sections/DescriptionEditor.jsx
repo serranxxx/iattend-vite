@@ -22,7 +22,8 @@ const RUTAS_SUGERIDAS = [
     '/about/faqs',
 ]
 
-const LANDING_URL = 'https://iattend.site'
+// La landing (iattend-next) vive en iattend.mx; iattend.site es la app.
+const LANDING_URL = 'https://iattend.mx'
 
 const escapar = (texto) => String(texto)
     .replaceAll('&', '&amp;')
@@ -316,7 +317,7 @@ export const DescriptionEditor = ({ value, onChange, placeholder }) => {
                                 target="_blank"
                                 rel="noreferrer"
                             >
-                                Abrir en {ruta.startsWith('/') ? 'iattend.site' : 'otra pestaña'} <ExternalLink size={11} />
+                                Abrir en {ruta.startsWith('/') ? 'iattend.mx' : 'otra pestaña'} <ExternalLink size={11} />
                             </a>
                         )}
                     </label>

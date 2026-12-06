@@ -535,24 +535,21 @@ export const IngresosSection = ({ year, month, onAniosDisponibles, vista = 'mes'
             setSearchingInvitations(true)
             try {
                 const { data } = await searchAdminInvitations(q.trim())
-                setInvitationOptions((data?.invitations || []).map(inv => {
-                    // Pops: sin invitación, van por side_event_id.
-                    if (inv.side_event_id) {
+                // Solo invitaciones: los Pops ya no se venden (son Free o
+                // Pops+, que se cobra por suscripción), así que el alta manual
+                // no los ofrece. Las ventas 'Flash' viejas se siguen viendo.
+                setInvitationOptions((data?.invitations || [])
+                    .filter(inv => !inv.side_event_id)
+                    .map(inv => {
+                        const evento = Array.isArray(inv.owners) && inv.owners.length
+                            ? inv.owners.join(' & ')
+                            : inv.name
                         return {
-                            value: `flash-${inv.side_event_id}`,
-                            label: `⚡ ${inv.name} — ${inv.planner ? `planner ${inv.planner}` : (inv.user_email || 'sin correo')} (Pop)`,
-                            plan: 'Flash',
+                            value: inv.id,
+                            label: `${evento} — ${inv.user_email || 'sin correo'} (${inv.name})`,
+                            plan: inv.plan,
                         }
-                    }
-                    const evento = Array.isArray(inv.owners) && inv.owners.length
-                        ? inv.owners.join(' & ')
-                        : inv.name
-                    return {
-                        value: inv.id,
-                        label: `${evento} — ${inv.user_email || 'sin correo'} (${inv.name})`,
-                        plan: inv.plan,
-                    }
-                }))
+                    }))
             } catch (err) {
                 message.error(err.response?.data?.msg || 'No se pudo buscar invitaciones')
             } finally {
@@ -563,9 +560,7 @@ export const IngresosSection = ({ year, month, onAniosDisponibles, vista = 'mes'
 
     const handleSelectInvitation = (invitationId) => {
         const selected = invitationOptions.find(o => o.value === invitationId)
-        if (selected?.plan === 'Flash') {
-            manualForm.setFieldValue('plan', 'Flash')
-        } else if (selected?.plan) {
+        if (selected?.plan) {
             manualForm.setFieldValue('plan', PLAN_DE_VENTA[String(selected.plan).toLowerCase()] ?? 'Lite')
         }
     }
@@ -573,11 +568,8 @@ export const IngresosSection = ({ year, month, onAniosDisponibles, vista = 'mes'
     const handleCreateManualSale = async () => {
         const values = await manualForm.validateFields()
         try {
-            const pop = String(values.invitation_id).startsWith('flash-')
             await createAdminVentaManual({
                 ...values,
-                invitation_id: pop ? undefined : values.invitation_id,
-                side_event_id: pop ? Number(values.invitation_id.slice(6)) : undefined,
                 fecha_venta: values.fecha_venta ? values.fecha_venta.toISOString() : undefined,
             })
             message.success('Venta registrada')
@@ -665,22 +657,14 @@ export const IngresosSection = ({ year, month, onAniosDisponibles, vista = 'mes'
                             onSelect={handleSelectInvitation}
                             notFoundContent={searchingInvitations ? 'Buscando…' : 'Escribe al menos 3 letras'}
                             options={invitationOptions}
-                            placeholder='Buscar invitación o Pop por nombre o correo'
+                            placeholder='Buscar invitación por nombre o correo'
                         />
                     </Form.Item>
                     <Form.Item name='vendedor_id' label='Vendedor' rules={[{ required: true }]}>
                         <Select options={vendedorOptions} />
                     </Form.Item>
-                    <Form.Item noStyle shouldUpdate={(a, b) => a.invitation_id !== b.invitation_id}>
-                        {({ getFieldValue }) => {
-                            const pop = String(getFieldValue('invitation_id') || '').startsWith('flash-')
-                            return (
-                                <Form.Item name='plan' label='Plan' rules={[{ required: true }]}
-                                    extra={pop ? 'Los Pops no pagan comisión a vendedores.' : undefined}>
-                                    <Select disabled={pop} options={pop ? [{ value: 'Flash', label: 'Pop' }] : PLANES_DE_INVITACION} />
-                                </Form.Item>
-                            )
-                        }}
+                    <Form.Item name='plan' label='Plan' rules={[{ required: true }]}>
+                        <Select options={PLANES_DE_INVITACION} />
                     </Form.Item>
                     <Form.Item name='precio_acordado' label='Precio acordado' rules={[{ required: true }]}>
                         <InputNumber style={{ width: '100%' }} min={0} />

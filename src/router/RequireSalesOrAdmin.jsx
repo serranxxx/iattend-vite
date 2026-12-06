@@ -1,22 +1,14 @@
-
 import { Navigate } from 'react-router-dom'
+import { useSesionVerificada } from './useSesionVerificada'
 
 const ALLOWED_ROLES = ['Administration', 'sales']
 
+// /tablero: ventas o Administración, con el rol de la sesión de Supabase y de
+// `profiles` (no de localStorage).
 export const RequireSalesOrAdmin = ({ children }) => {
-
-    const session = JSON.parse(localStorage.getItem("session"));
-
-    if (session?.logged) {
-        if (session?.user) {
-            return ALLOWED_ROLES.includes(session.user?.role)
-                ? children
-                : <Navigate to="/" />
-        } else {
-            return <Navigate to="/" />
-        }
-    } else {
-        return <Navigate to="/" />
-    }
-
+    const { estado, role } = useSesionVerificada()
+    if (estado === 'cargando') return null
+    return estado === 'ok' && ALLOWED_ROLES.includes(role)
+        ? children
+        : <Navigate to="/" replace />
 }
