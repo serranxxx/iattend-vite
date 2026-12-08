@@ -66,13 +66,14 @@ const OPCIONES_ROL = [
 // celular). El correo se muestra pero no se edita: es el login de la cuenta.
 // Planners: además de nombre y rol, sus beneficios (eventos gratis y % de
 // descuento en toda compra suya). Se guardan después del rol porque el
-// backend decide con el rol ya guardado qué acepta. Ya no hay Pops gratis:
-// los Pops son ilimitados para todos.
+// backend decide con el rol ya guardado qué acepta. Pops gratis: a cualquier
+// cuenta (cada Pop que crea gasta uno; sin ninguno, Make a Pop se apaga).
 const EditorPerfil = ({ perfil, beneficios, beneficiosListos, usados, onCancelar, onGuardado, onBeneficiosGuardados }) => {
     const [nombre, setNombre] = useState(perfil.full_name ?? '')
     const [rol, setRol] = useState(ROLES[perfil.role] ? perfil.role : '')
     const [eventosGratis, setEventosGratis] = useState(beneficios?.free_events ?? 0)
     const [descuento, setDescuento] = useState(beneficios?.discount_pct ?? 0)
+    const [popGratis, setPopGratis] = useState(beneficios?.free_flash_events ?? 0)
     const [guardando, setGuardando] = useState(false)
 
     const rolOriginal = ROLES[perfil.role] ? perfil.role : ''
@@ -83,9 +84,10 @@ const EditorPerfil = ({ perfil, beneficios, beneficiosListos, usados, onCancelar
     const esPlanner = esRolPlanner(rol)
     // Hasta que carguen los beneficios los campos arrancan en 0: guardar ahí
     // los borraría. Sin cargar, no se mandan.
-    const beneficiosSucios = beneficiosListos && esPlanner && (
+    const popsSucios = (popGratis ?? 0) !== (beneficios?.free_flash_events ?? 0)
+    const beneficiosSucios = beneficiosListos && (popsSucios || (esPlanner && (
         (eventosGratis ?? 0) !== (beneficios?.free_events ?? 0)
-        || (descuento ?? 0) !== (beneficios?.discount_pct ?? 0))
+        || (descuento ?? 0) !== (beneficios?.discount_pct ?? 0))))
     const sucio = Object.keys(cambios).length > 0 || beneficiosSucios
 
     const guardar = async () => {
@@ -99,7 +101,9 @@ const EditorPerfil = ({ perfil, beneficios, beneficiosListos, usados, onCancelar
                 actualizado = data.perfil
             }
             if (beneficiosSucios) {
-                const { data } = await updateBeneficiosPlanner(perfil.user_id, { free_events: eventosGratis ?? 0, discount_pct: descuento ?? 0 })
+                const { data } = await updateBeneficiosPlanner(perfil.user_id, esPlanner
+                    ? { free_events: eventosGratis ?? 0, free_flash_events: popGratis ?? 0, discount_pct: descuento ?? 0 }
+                    : { free_flash_events: popGratis ?? 0 })
                 onBeneficiosGuardados?.(data.beneficios)
             }
             onGuardado(actualizado)
@@ -140,19 +144,34 @@ const EditorPerfil = ({ perfil, beneficios, beneficiosListos, usados, onCancelar
                     {guardando ? 'Guardando…' : 'Guardar'}
                 </button>
             </div>
-            {esPlanner && (
+            {esPlanner ? (
                 <div className={styles.editorBeneficios}>
                     <label className={styles.editorCampo}>
                         <span>Eventos gratis</span>
                         <InputNumber min={0} max={100} precision={0} value={eventosGratis} onChange={setEventosGratis} />
                     </label>
                     <label className={styles.editorCampo}>
+                        <span>Pops gratis</span>
+                        <InputNumber min={0} max={100} precision={0} value={popGratis} onChange={setPopGratis} />
+                    </label>
+                    <label className={styles.editorCampo}>
                         <span>Descuento</span>
                         <InputNumber min={0} max={90} precision={0} value={descuento} onChange={setDescuento} suffix='%' />
                     </label>
                     <small className={styles.editorBeneficiosNota}>
-                        Los eventos gratis son PRO y le aparecen en su página de invitaciones. El descuento aplica en toda compra suya.
-                        {usados && ` Ya usó ${usados.gratis} gratis y compró ${usados.compra}.`}
+                        Los eventos gratis son PRO y le aparecen en su página de invitaciones. Cada Pop que crea gasta uno de sus Pops gratis. El descuento aplica en toda compra suya.
+                        {usados && ` Ya usó ${usados.gratis} gratis, compró ${usados.compra} y creó ${usados.pop ?? 0} Pop.`}
+                    </small>
+                </div>
+            ) : (
+                <div className={styles.editorBeneficios}>
+                    <label className={styles.editorCampo}>
+                        <span>Pops gratis</span>
+                        <InputNumber min={0} max={100} precision={0} value={popGratis} onChange={setPopGratis} />
+                    </label>
+                    <small className={styles.editorBeneficiosNota}>
+                        Cada Pop que crea gasta uno. Sin Pops gratis, Make a Pop se apaga.
+                        {usados && ` Ya creó ${usados.pop_gratis ?? 0} con Pops gratis.`}
                     </small>
                 </div>
             )}
@@ -168,12 +187,12 @@ const EditorPerfil = ({ perfil, beneficios, beneficiosListos, usados, onCancelar
 // Columnas de cada pantalla de Usuarios (una por rol, ver AdminLayout).
 const COLUMNAS = {
     clientes: {
-        grid: 'minmax(150px, 1.2fr) minmax(180px, 1.6fr) 96px 64px 110px 110px 100px 64px 190px',
-        titulos: ['Nombre', 'Email', 'Tipo', 'Eventos', 'Plan', 'Pops+ prueba', 'Acceso', 'Alta', ''],
+        grid: 'minmax(150px, 1.2fr) minmax(180px, 1.6fr) 96px 64px 110px 96px 110px 100px 64px 190px',
+        titulos: ['Nombre', 'Email', 'Tipo', 'Eventos', 'Plan', 'Pops gratis', 'Pops+ prueba', 'Acceso', 'Alta', ''],
     },
     planners: {
-        grid: 'minmax(160px, 1.3fr) minmax(180px, 1.5fr) 120px 120px 90px 110px 190px',
-        titulos: ['Planner', 'Email', 'Eventos', 'PRO gratis', 'Descuento', 'Acceso', ''],
+        grid: 'minmax(160px, 1.3fr) minmax(180px, 1.5fr) 120px 120px 110px 90px 110px 190px',
+        titulos: ['Planner', 'Email', 'Eventos', 'PRO gratis', 'Pops gratis', 'Descuento', 'Acceso', ''],
     },
     admin: {
         grid: 'minmax(160px, 1.3fr) minmax(180px, 1.6fr) 110px minmax(160px, 1.4fr) 60px',
@@ -477,6 +496,9 @@ export const UsuariosSection = ({ rol = 'clientes', profiles, invitations, esPru
                     </Tooltip>
                 </span>,
                 <span key='plan' className={styles.cell}>{tipoDe(perfil) === 'wedding' ? celdaPlan(reales) : celdaPlanPops(perfil)}</span>,
+                <span key='pop' className={styles.cell}>
+                    {celdaBeneficio(beneficios.usados[perfil.user_id]?.pop_gratis ?? 0, beneficios.beneficios[perfil.user_id]?.free_flash_events ?? 0)}
+                </span>,
                 <span key='prueba' className={styles.cell}>{celdaPrueba(perfil)}</span>,
                 acceso,
                 <span key='alta' className={`${styles.cell} ${styles.celdaTenue}`}>{fechaCorta(perfil.created_at)}</span>,
@@ -499,6 +521,7 @@ export const UsuariosSection = ({ rol = 'clientes', profiles, invitations, esPru
                     </span>
                 </span>,
                 <span key='pro' className={styles.cell}>{celdaBeneficio(u.gratis ?? 0, b?.free_events ?? 0)}</span>,
+                <span key='pop' className={styles.cell}>{celdaBeneficio(u.pop_gratis ?? 0, b?.free_flash_events ?? 0)}</span>,
                 <span key='desc' className={styles.cell}>
                     {b?.discount_pct ? `${b.discount_pct}%` : <span className={styles.celdaTenue}>—</span>}
                 </span>,

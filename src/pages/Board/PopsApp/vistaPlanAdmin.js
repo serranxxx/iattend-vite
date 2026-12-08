@@ -11,7 +11,17 @@ import { useSyncExternalStore } from 'react'
 
 const CLAVE = 'iattend_pops_vista_plan'
 const EVENTO = 'iattend-vista-plan'
-export const VISTAS_PLAN = ['free', 'plus', 'try']
+/*
+  Pops+ para todos (8 dic 2026, temporal): mientras esté en true todas las
+  cuentas ven Pops+ (sin Free ni prueba) y en ningún lado de Pops sale el plan,
+  precios ni "gratis" (cinta, chip del plan, tablas, Pagos, insignias, la
+  marca Pops+ del logo…; los componentes lo leen de aquí). "Ver como" se
+  oculta. En la base lo cierra la migración 2026-12-08_pops_plus_para_todos.sql
+  (pops_plan_de = 'plus' para todos); al volver a false, regresar también esa
+  y el gemelo PLUS_PARA_TODOS de iattend--backend/helpers/popsSuscripcion.js.
+*/
+export const PLUS_PARA_TODOS = true
+export const VISTAS_PLAN = PLUS_PARA_TODOS ? [] : ['free', 'plus', 'try']
 export const DIAS_VISTA_PRUEBA = 30
 
 export const esAdminLocal = () => {

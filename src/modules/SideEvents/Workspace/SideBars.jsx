@@ -16,6 +16,7 @@ import own from './SideWorkspace.module.css'
 import { MODOS_CLIMA, modoClima, parcheModoClima } from '../tarjetasSide'
 import { VistaLinkWhatsApp } from '../VistaLinkWhatsApp'
 import { ajusteDe, AJUSTE_ZOOM_MAX, DESENFOQUE_BASE, desenfoqueDe, esVideo, MAX_FOTOS_CARRUSEL, mediaDePortada, parcheAjuste, parcheMedia } from '../fotosPortada'
+import { PLUS_PARA_TODOS } from '../../../pages/Board/PopsApp/vistaPlanAdmin'
 
 // Barras contextuales del editor de side events / Pop (arriba de la
 // pieza), con el formato de las barras de la invitación (ElementBar.module.css,
@@ -403,7 +404,7 @@ export const BackgroundBar = ({ current, setBody, onChange, esPop, pickMedia, fo
                             className={own.fondoItem}
                             data-on={on || undefined}
                             // Pop (Free y Pops+): las fotos de más (y los videos) son de Pops+, con aro lima.
-                            data-plus={(esPop && (i >= LIMITES_FREE.portada || video)) || undefined}
+                            data-plus={(esPop && !PLUS_PARA_TODOS && (i >= LIMITES_FREE.portada || video)) || undefined}
                             data-arrastrando={arrastrada === i || undefined}
                             data-sobre={(sobre === i && arrastrada !== i) || undefined}
                             draggable={media.length > 1}

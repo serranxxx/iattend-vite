@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import s from './InsigniaPlus.module.css'
+import { PLUS_PARA_TODOS } from '../../../pages/Board/PopsApp/vistaPlanAdmin'
 
 /*
   Insignia de Pops Plus: la marca "Pops+" (navy, letra gruesa, el "+" en
@@ -13,6 +14,8 @@ import s from './InsigniaPlus.module.css'
 */
 export const InsigniaPlus = ({ esquina = false, tam = 's', className }) => {
     const { t } = useTranslation()
+    // Pops+ para todos (vistaPlanAdmin.js): en ningún lado sale el plan.
+    if (PLUS_PARA_TODOS) return null
     return (
         <span
             className={`${s.insignia} ${esquina ? s.esquina : ''} ${className ?? ''}`}

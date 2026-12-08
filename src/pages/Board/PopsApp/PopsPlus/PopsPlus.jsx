@@ -7,6 +7,7 @@ import { MB_FREE, MB_PLUS } from '../usePlanPops'
 import { COLORES_LUGAR, FRASES_CINTA } from './datosPlus'
 import { useDesgloseEspacio } from './useDesgloseEspacio'
 import s from './PopsPlus.module.css'
+import { PLUS_PARA_TODOS } from '../vistaPlanAdmin'
 
 /*
   Piezas del sistema Pops+ en la app (handoff "Pops+ en la App"). Salen en
@@ -277,7 +278,7 @@ export const MedidorPersonas = ({ n = 0, tope = 30, etiqueta = true, compacto = 
                 <div className={s.personasFila}>
                     {etiqueta && <span className={s.personasEtiqueta}>{t('pops_plus_app.people')}</span>}
                     <b>{t('pops_plus_app.people_count', { count: n })}</b>
-                    <span className={s.lugaresTexto}>{t('pops_plus_app.no_cap')}</span>
+                    {!PLUS_PARA_TODOS && <span className={s.lugaresTexto}>{t('pops_plus_app.no_cap')}</span>}
                 </div>
                 <div className={s.personasPista}><span className={s.pistaLlena} style={{ width: '100%' }} /></div>
             </div>

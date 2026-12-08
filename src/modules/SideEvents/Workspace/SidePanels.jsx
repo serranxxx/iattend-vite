@@ -16,6 +16,7 @@ import { InsigniaPlus } from '../PlanPops/InsigniaPlus'
 import { useInsigniasPlus } from '../PlanPops/planPopsUI'
 import { LIMITES_FREE } from '../planPops'
 import own from './SideWorkspace.module.css'
+import { PLUS_PARA_TODOS } from '../../../pages/Board/PopsApp/vistaPlanAdmin'
 
 // Contenido propio de los paneles Diseño e Itinerario de un side event / Pop
 // (lo que solo existe ahí: color del tema, velo, efectos, mini itinerario).
@@ -212,7 +213,7 @@ export const DesignPanel = ({ current, setBody, esPop, movil = false, onPickImag
                 <div className={base.group}>
                     <span className={base.groupLabel} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                         {t('side_events.block_style')}
-                        <span style={{ fontWeight: 400, fontSize: 12, color: '#8A8582' }}>{t('pops_plus_app.editor.styles_count')}</span>
+                        {!PLUS_PARA_TODOS && <span style={{ fontWeight: 400, fontSize: 12, color: '#8A8582' }}>{t('pops_plus_app.editor.styles_count')}</span>}
                     </span>
                     <span className={base.hint} style={{ marginTop: 0 }}>{t('side_events.block_style_hint')}</span>
                     <div className={ed.efectoGrid}>

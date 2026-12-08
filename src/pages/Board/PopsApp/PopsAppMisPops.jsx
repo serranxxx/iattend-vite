@@ -14,6 +14,7 @@ import { horaDePop, inicialesDePop, portadaDePop } from '../popsDatos'
 import { PERSONAS_FREE } from './usePlanPops'
 import { TableroAzul } from '../../../components/TableroAzul/TableroAzul'
 import { LugaresPops, MarcaPlus, MedidorPersonas } from './PopsPlus/PopsPlus'
+import { PLUS_PARA_TODOS } from './vistaPlanAdmin'
 import ojos from '../../../assets/pops-stickers/craft/ojos.svg'
 import temporada2 from '../../../assets/pops-azul/inicio-season-2.webp'
 import s from './PopsAppMisPops.module.css'
@@ -93,7 +94,7 @@ const errorDe = (e) => e?.response?.data?.code
 
 export const PopsAppMisPops = ({
     pops = [], clientes = [], cargando = false, confirmados = {}, plan = {}, aviso = null, esCliente = false,
-    puedeCrear = true, onCrear, onEnviarPop, onEnviarACliente, onAbrir, onPasarPlus, onTabla, movil = false,
+    sinGratis = false, onEnviarPop, onEnviarACliente, onAbrir, onPasarPlus, onTabla, movil = false,
 }) => {
     const free = !plan.plus
     const { t, i18n } = useTranslation()
@@ -156,7 +157,9 @@ export const PopsAppMisPops = ({
 
     // Clientes (Pops+): la misma lista que Mis Pops, con los Pops que gestiona
     // para sus clientes (y el cliente de cada uno debajo del nombre). El
-    // filtro Activos / Borradores / Archivo aplica a las dos listas.
+    // filtro Activos / Borradores / Archivo es solo de Mis Pops: Clientes los
+    // enseña todos, también los que ya pasaron (próximos primero, luego los
+    // pasados del más reciente al más viejo y al final los archivados).
     const nombreCliente = (item) => {
         const correo = item.user_email || item._pop?.user_email || ''
         return correo
@@ -167,8 +170,10 @@ export const PopsAppMisPops = ({
         // Por enviar = Pop "enviar después", todavía sin cliente (sin user_id):
         // lleva el botón Enviar, que da de alta al cliente (PlannerSendDrawer).
         .map((item, i) => ({ ...filaDe(item, i + pops.length), cliente: nombreCliente(item), porEnviar: !(item.user_id || item._pop?.user_id) }))
-    const mostradasCli = filasCli.filter(f => f.grupo === filtro).sort(porFecha)
-    const vacioCli = filasCli.length === 0 ? t('pops_app_mis.clients_empty') : t(`pops_app_mis.empty_filter_${filtro}`)
+    const ORDEN_CLI = { activo: 0, borrador: 0, pasado: 1, archivado: 2 }
+    const mostradasCli = [...filasCli].sort((a, b) => (ORDEN_CLI[a.estado] - ORDEN_CLI[b.estado])
+        || (a.estado === 'activo' || a.estado === 'borrador' ? porFecha(a, b) : porFecha(b, a)))
+    const vacioCli = t('pops_app_mis.clients_empty')
 
     // Estadísticas (fila de pills): próximo Pop, personas sin responder y borradores.
     const activas = porGrupo('activos')
@@ -292,55 +297,6 @@ export const PopsAppMisPops = ({
         </div>
     )
 
-    const vacio = (
-        <div className={s.vacio}>
-            <span aria-hidden className={s.destello} />
-            <span aria-hidden className={s.destellito} />
-            <img src={ojos} alt='' aria-hidden className={s.ojos} />
-            <div className={s.vacioIzq}>
-                <div className={s.contorno}>
-                    <span aria-hidden className={s.tijeras}>✂︎</span>
-                    {puedeCrear && (
-                        <button type='button' className={s.masGrande} onClick={onCrear} aria-label={t('pops_app_mis.make_a_pop')}>
-                            <Plus size={52} strokeWidth={3} />
-                        </button>
-                    )}
-                    <span className={s.contornoTexto}>{t('pops_app_mis.empty_slot_1')}<br />{t('pops_app_mis.empty_slot_2')}</span>
-                </div>
-                <span className={`${s.nota} ${s.nota1}`}>{t('pops_app_mis.note_confirmed')}</span>
-                <Flecha className={s.flecha1} d='M5 5 C 40 10, 70 25, 85 42 M96 30 L85 42 L92 46' />
-                <span className={`${s.nota} ${s.nota2}`}>{t('pops_app_mis.note_count')}</span>
-                <Flecha className={s.flecha2} />
-                <span className={`${s.nota} ${s.nota3}`}>{t('pops_app_mis.note_place')}</span>
-                <Flecha className={s.flecha3} />
-                <span className={`${s.nota} ${s.nota4}`}>{t('pops_app_mis.note_chat')}</span>
-                <Flecha className={s.flecha4} />
-            </div>
-            <div className={s.vacioDer}>
-                <span className={s.tagRosa}>{t('pops_app_mis.empty_tag')}</span>
-                <span className={`${s.recorte} ${s.recorteNavy}`}>{t('pops_app_mis.empty_title_1')}</span>
-                <span className={`${s.recorte} ${s.recorteLima}`}>{t('pops_app_mis.empty_title_2')}</span>
-                <p className={s.vacioTexto}>{t('pops_app_mis.empty_text')}</p>
-                {puedeCrear && (
-                    <>
-                        <div className={s.atajos}>
-                            {ATAJOS.map(a => (
-                                <button key={a.k} type='button' className={s.atajo} style={{ '--rot': `${a.rot}deg` }} onClick={onCrear}>
-                                    {a.e} {t(`pops_app_mis.${a.k}`)}
-                                </button>
-                            ))}
-                        </div>
-                        <button type='button' className={s.ctaGrande} onClick={onCrear}>
-                            <span className={s.ctaMas}><Plus size={26} strokeWidth={2.6} /></span>
-                            {t('pops_app_mis.make_a_pop')}
-                            {!plan.plus && <span className={s.gratis}>{t('pops_app_mis.free_sticker')}</span>}
-                        </button>
-                    </>
-                )}
-            </div>
-        </div>
-    )
-
     // Free (handoff "Pops+ en la App" 2): PERSONAS con su medidor y la franja
     // rosa bajo un Pop al 90 % de su tope.
     const tablaFree = (lista, textoVacio) => (
@@ -418,7 +374,8 @@ export const PopsAppMisPops = ({
 
     // Lugares gratis (Free, sin llegar al límite): reemplaza al banner.
     // En Pops+ sin tope: los activos dibujados (hasta 5) y sin botón de compra.
-    const lugaresGratis = !plan.enLimite && visiblesPops.length > 0 && (free || plan.activos > 0) && (
+    // Pops+ para todos (vistaPlanAdmin.js): sin lugares ni "Con Pops+ no hay tope".
+    const lugaresGratis = !PLUS_PARA_TODOS && !plan.enLimite && visiblesPops.length > 0 && (free || plan.activos > 0) && (
         <div className={s.lugaresGratis} data-plus={!free || undefined}>
             <LugaresPops activos={plan.listaActivos} tope={free ? plan.tope : Math.min(5, plan.activos)} tam={movil ? 46 : 56} />
             <div className={s.lugaresTextos}>
@@ -446,7 +403,7 @@ export const PopsAppMisPops = ({
                     <InsigniaPlus tam='m' />
                     <span className={s.clientesSub}>{t('pops_app_mis.clients_sub')}</span>
                 </div>
-                {plan.plus && (
+                {plan.plus && !sinGratis && (
                     // Un solo botón: el flujo arranca en "A mi cliente", donde se da de alta.
                     <div className={s.clientesBotones}>
                         <button type='button' className={s.botonNavy} onClick={onEnviarPop}>
@@ -503,48 +460,6 @@ export const PopsAppMisPops = ({
             )
         }
         const abierta = menu != null ? [...mostradas, ...mostradasCli].find(f => f.id === menu) : null
-
-        const vacioMovil = (
-            <div className={s.mVacio}>
-                <span aria-hidden className={s.mDestello} />
-                <span aria-hidden className={s.mDestellito} />
-                <div className={s.mLienzo}>
-                    <div className={s.mContorno}>
-                        <span aria-hidden className={s.mTijeras}>✂︎</span>
-                        {puedeCrear && (
-                            <button type='button' className={s.mMasGrande} onClick={onCrear} aria-label={t('pops_app_mis.make_a_pop')}>
-                                <Plus size={38} strokeWidth={3} />
-                            </button>
-                        )}
-                        <span className={s.mContornoTexto}>{t('pops_app_mis.empty_slot_1')}<br />{t('pops_app_mis.empty_slot_2')}</span>
-                    </div>
-                    <span className={`${s.mNota} ${s.mNota1}`}>{t('pops_app_mis.note_confirmed')}</span>
-                    <span className={`${s.mNota} ${s.mNota2}`}>{t('pops_app_mis.note_count')}</span>
-                    <span className={`${s.mNota} ${s.mNota3}`}>{t('pops_app_mis.note_place')}</span>
-                </div>
-                <div className={s.mTitulares}>
-                    <span className={`${s.mRecorte} ${s.recorteNavy}`}>{t('pops_app_mis.empty_title_1')}</span>
-                    <span className={`${s.mRecorte} ${s.mRecorteLima}`}>{t('pops_app_mis.empty_title_2')}</span>
-                </div>
-                <p className={s.mVacioTexto}>{t('pops_app_mis.empty_text')}</p>
-                {puedeCrear && (
-                    <>
-                        <div className={s.mAtajos}>
-                            {ATAJOS.map(a => (
-                                <button key={a.k} type='button' className={`${s.atajo} ${s.mAtajo}`} style={{ '--rot': `${a.rot}deg` }} onClick={onCrear}>
-                                    {a.e} {t(`pops_app_mis.${a.k}`)}
-                                </button>
-                            ))}
-                        </div>
-                        <button type='button' className={`${s.ctaGrande} ${s.mCta}`} onClick={onCrear}>
-                            <span className={`${s.ctaMas} ${s.mCtaMas}`}><Plus size={22} strokeWidth={2.6} /></span>
-                            {t('pops_app_mis.make_a_pop')}
-                            {!plan.plus && <span className={`${s.gratis} ${s.mGratis}`}>{t('pops_app_mis.free_sticker')}</span>}
-                        </button>
-                    </>
-                )}
-            </div>
-        )
 
         const listaMovilDe = (lista, textoVacio) => (
             <div className={s.mLista}>
@@ -612,7 +527,7 @@ export const PopsAppMisPops = ({
                 {plan.plus ? (
                     <>
                         <div className={s.mClientesBotones}>
-                            <button type='button' className={`${s.botonNavy} ${s.mBoton}`} onClick={onEnviarPop}>+ {t('pops_app_mis.send_a_pop')}</button>
+                            {!sinGratis && <button type='button' className={`${s.botonNavy} ${s.mBoton}`} onClick={onEnviarPop}>+ {t('pops_app_mis.send_a_pop')}</button>}
                         </div>
                         {listaMovilDe(mostradasCli, vacioCli)}
                     </>
@@ -649,7 +564,7 @@ export const PopsAppMisPops = ({
                     <h1 className={s.mH1}>{t('pops_app_mis.title')}</h1>
                     <span className={s.mCuenta}>{visiblesPops.length}</span>
                 </div>
-                {visiblesPops.length === 0 ? vacioMovil : (
+                {visiblesPops.length === 0 ? listaMovilDe([], t('pops_app_mis.empty_filter_activos')) : (
                     <>
                         <div className={s.mFiltros} role='group' aria-label={t('pops_app_mis.filter_label')}>
                             {FILTROS.map(id => (
@@ -696,7 +611,8 @@ export const PopsAppMisPops = ({
             {titulo}
             {aviso}
             {lugaresGratis}
-            {visiblesPops.length === 0 ? vacio : (
+            {/* Sin Pops: la misma tabla, vacía (ya no el tablero "Todo listo para tu Pop."). */}
+            {visiblesPops.length === 0 ? tablaFree([], t('pops_app_mis.empty_filter_activos')) : (
                 <>
                     <div className={s.stats}>
                         {stats.map((k, i) => (

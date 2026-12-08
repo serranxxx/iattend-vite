@@ -14,6 +14,18 @@
       "port": 3050
     },
     {
+      "name": "iattend-vite-3001",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "3001"
+      ],
+      "port": 3001
+    },
+    {
       "name": "iattend-events-api-local",
       "runtimeExecutable": "../iattend-events/node_modules/.bin/next",
       "runtimeArgs": [
@@ -40,6 +52,68 @@
         "--no-open"
       ],
       "port": 3060
+    },
+    {
+      "name": "albsg-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "/Users/albserranog/Documents/I attend/albsg",
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3010"
+      ],
+      "port": 3010
+    },
+    {
+      "name": "iattend-events-3000",
+      "runtimeExecutable": "../iattend-events/node_modules/.bin/next",
+      "runtimeArgs": [
+        "dev",
+        "../iattend-events",
+        "--turbopack",
+        "-p",
+        "3000"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "iattend-backend-4000",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "../iattend--backend",
+        "run",
+        "dev"
+      ],
+      "port": 4000,
+      "autoPort": false
+    },
+    {
+      "name": "iattend-next-3020",
+      "runtimeExecutable": "../iattend-next/node_modules/.bin/next",
+      "runtimeArgs": [
+        "dev",
+        "../iattend-next",
+        "--turbopack",
+        "-p",
+        "3020"
+      ],
+      "port": 3020
+    },
+    {
+      "name": "iattend-next-3000",
+      "runtimeExecutable": "../iattend-next/node_modules/.bin/next",
+      "runtimeArgs": [
+        "dev",
+        "../iattend-next",
+        "--turbopack",
+        "-p",
+        "3000"
+      ],
+      "port": 3000
     }
   ]
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import axios from 'axios'
 import { supabase } from '../../../lib/supabase'
 import { supabaseAuthHeaders } from '../../../lib/authHeaders'
-import { vistaPlanAdmin } from './vistaPlanAdmin'
+import { PLUS_PARA_TODOS, vistaPlanAdmin } from './vistaPlanAdmin'
 
 /*
   Pops+ de la cuenta, para usar fuera de PopsApp (p. ej. el flujo de crear
@@ -31,7 +31,8 @@ export const useCuentaPlus = () => {
                 const es = perfil?.role === 'Administration' || (sub?.plan === 'plus' && VIGENTE.includes(sub?.status))
                 // Administración con "Ver como" (vistaPlanAdmin.js).
                 const vista = vistaPlanAdmin()
-                if (vivo) setPlus(vista ? vista !== 'free' : (!forzarFree() && es))
+                // Pops+ para todos (vistaPlanAdmin.js).
+                if (vivo) setPlus(PLUS_PARA_TODOS || (vista ? vista !== 'free' : (!forzarFree() && es)))
             } catch {
                 if (vivo) setPlus(false)
             }

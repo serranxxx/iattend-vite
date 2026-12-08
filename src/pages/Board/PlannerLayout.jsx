@@ -623,6 +623,7 @@ export const PlannerLayout = ({
                     onCambiarEspacio={cambiarEspacio}
                     botonRef={popsRef}
                     puedeCrear={puedeCrearPop}
+                    popsGratis={beneficios ? (beneficios.free_flash_events ?? 0) : null}
                     onCrear={crearPop}
                     onEnviarPop={onPopParaCliente ?? comprarPop}
                     onEnviarACliente={onEnviarACliente}

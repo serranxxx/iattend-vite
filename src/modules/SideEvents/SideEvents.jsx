@@ -3,7 +3,7 @@ import { esOnline } from './acceso'
 import { TablaInvitados } from './TablaInvitados'
 import { RemindersPanel } from '../GuestManagement/Reminders/RemindersPanel'
 import { irAStripePlus } from '../../pages/Board/PopsApp/suscripcionPlus'
-import { pruebaSimulada, useVistaPlanAdmin } from '../../pages/Board/PopsApp/vistaPlanAdmin'
+import { PLUS_PARA_TODOS, pruebaSimulada, useVistaPlanAdmin } from '../../pages/Board/PopsApp/vistaPlanAdmin'
 import { Badge, Button, Checkbox, DatePicker, Dropdown, Grid, Input, Layout, message, Modal, Progress, Segmented, Select, Spin, Switch, Tooltip } from 'antd'
 import { Deslizador as Slider } from '../Editor/Deslizador'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -435,6 +435,8 @@ export const SideEvents = ({ invitado = false }) => {
         // aviso y los bloqueos. Lo que no usa funciones Plus sí se guarda.
         // Administración con "Ver como" Free · Plus · Try (vistaPlanAdmin.js).
         if (vistaPlan) { setPopPlus(vistaPlan !== 'free'); setPopPrueba(vistaPlan === 'try' ? pruebaSimulada() : null); return undefined }
+        // Pops+ para todos (vistaPlanAdmin.js): todo Pop es Plus, sin prueba.
+        if (PLUS_PARA_TODOS) { setPopPlus(true); setPopPrueba(null); return undefined }
         if (import.meta.env.DEV && searchParams.get('free') === '1') { setPopPlus(false); return undefined }
         let vivo = true
         ;(async () => {
@@ -5522,7 +5524,7 @@ export const SideEvents = ({ invitado = false }) => {
                         <span className={ed.crumb}>
                             <span className={wso.crumbKind}>{esPop ? t('invitations.pop_badge') : 'Side event'} · </span><strong>{current?.name || t('side_events.no_name')}</strong>
                             {/* Plan del Pop: Free a la vista (Plus no lleva etiqueta). */}
-                            {!invitado && (popFree || (popPlus !== null && !popPrueba)) && (
+                            {!invitado && !PLUS_PARA_TODOS && (popFree || (popPlus !== null && !popPrueba)) && (
                                 <ChipFreeEditor plus={!popFree} dia={diaDelPop ? String(Number(diaDelPop)) : null} onAccion={accionPruebalo} />
                             )}
                         </span>

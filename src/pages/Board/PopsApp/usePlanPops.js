@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { MB } from '../../../helpers/services/storageQuota'
-import { pruebaSimulada, useVistaPlanAdmin } from './vistaPlanAdmin'
+import { PLUS_PARA_TODOS, pruebaSimulada, useVistaPlanAdmin } from './vistaPlanAdmin'
 
 /*
   Plan de Pops de la cuenta (handoff "App de Pops"): Free ($0) o Pops+.
@@ -63,15 +63,17 @@ export const usePlanPops = ({ user, pops = [], confirmados = {} }) => {
     // En desarrollo, `?free=1` enseña la cuenta como Free (como en el editor).
     // Administración: "Ver como" Free · Plus · Try (vistaPlanAdmin.js).
     const vista = useVistaPlanAdmin()
-    const forzarFree = vista === 'free' || (import.meta.env.DEV && new URLSearchParams(window.location.search).get('free') === '1')
+    const forzarFree = !PLUS_PARA_TODOS && (vista === 'free' || (import.meta.env.DEV && new URLSearchParams(window.location.search).get('free') === '1'))
     const vigente = suscripcion?.plan === 'plus' && VIGENTE.includes(suscripcion?.status)
         && (!suscripcion?.current_period_end || Date.parse(suscripcion.current_period_end) > Date.now())
-    const plus = !forzarFree && (user?.role === 'Administration' || vigente)
+    // Pops+ para todos (vistaPlanAdmin.js): todas las cuentas son Plus, sin prueba.
+    const plus = PLUS_PARA_TODOS || (!forzarFree && (user?.role === 'Administration' || vigente))
     // Prueba gratis que da Admin (trialing sin suscripción de Stripe).
     const pruebaReal = !forzarFree && vigente && suscripcion.status === 'trialing' && !suscripcion.stripe_subscription_id
         ? { vence: suscripcion.current_period_end, dias: Math.ceil((Date.parse(suscripcion.current_period_end) - Date.now()) / 86400000) }
         : null
-    const prueba = vista === 'try' ? pruebaSimulada() : vista === 'plus' ? null : pruebaReal
+    const prueba = PLUS_PARA_TODOS ? null
+        : vista === 'try' ? pruebaSimulada() : vista === 'plus' ? null : pruebaReal
     const listaActivos = pops.filter(p => !p._pop?.archived_at && (confirmados[p._pop?.id]?.total ?? 0) > 0)
     const activos = listaActivos.length
     const mbUsados = bytes == null ? 0 : Math.round((bytes / MB) * 10) / 10
@@ -80,6 +82,10 @@ export const usePlanPops = ({ user, pops = [], confirmados = {} }) => {
     return {
         plus,
         prueba,
+        // Pops+ que se cobra en Stripe. Sin suscripción (dado a mano en la base, o
+        // un admin) no hay renovación, cobro ni pagos que enseñar. "Ver como Plus"
+        // lo simula pagado.
+        pagada: plus && !prueba && (vista === 'plus' || Boolean(suscripcion?.stripe_subscription_id)),
         renovacion: suscripcion?.current_period_end ?? null,
         cancelada: Boolean(suscripcion?.cancel_at_period_end),
         activos,

@@ -8,6 +8,7 @@ import { colorDePop, emojiDePop } from '../../../helpers/invitation/popEvents'
 import { PERSONAS_FREE } from './usePlanPops'
 import { BandaPlusMovil, BotonQuieroPlus, MarcaPlus, MedidorPersonas } from './PopsPlus/PopsPlus'
 import { GratisOPlus } from './PopsPlus/TablasPlus'
+import { PLUS_PARA_TODOS } from './vistaPlanAdmin'
 import ojos from '../../../assets/pops-stickers/craft/ojos.svg'
 import corazon from '../../../assets/pops-stickers/craft/corazon.svg'
 import explosion from '../../../assets/pops-stickers/craft/explosion.svg'
@@ -201,7 +202,8 @@ const Carrusel = ({ t, plan, puedeCrear, onCrear, onVerMisPops, onPasarPlus }) =
     const [lamina, setLamina] = useState(0)
 
     // Primero Pops+ y luego la marca (en Pops+ la lámina va sin CTA de compra).
-    const promos = [{ k: 'plus' }, null]
+    // Pops+ para todos (vistaPlanAdmin.js): sin la lámina de Pops+, solo la marca.
+    const promos = PLUS_PARA_TODOS ? [null] : [{ k: 'plus' }, null]
     const total = promos.length
     const ir = (i) => setLamina(((i % total) + total) % total)
     const promo = promos[Math.min(lamina, total - 1)]
@@ -384,7 +386,7 @@ const CarruselMovil = ({ t, plan, puedeCrear, onCrear, onVerMisPops, onPasarPlus
         },
     ]
     // La lámina Pops+ va primero (handoff "Pops+ en la App"); en Pops+ sin CTA.
-    laminas.unshift({
+    if (!PLUS_PARA_TODOS) laminas.unshift({
         tag: <>{t(plan?.plus ? 'pops_plus_app.have' : 'pops_plus_app.meet')} <MarcaPlus /></>,
         d: t('pops_plus_app.hero_text_short'),
         ...(plan?.plus ? {} : { cta: <>{t('pops_plus_app.want')} <MarcaPlus sobre='lima' /></>, go: onPasarPlus }),
@@ -555,6 +557,7 @@ export const PopsAppInicio = ({
                             t={t}
                             plan={plan}
                             puedeCrear={puedeCrear}
+                           
                             onCrear={onCrear}
                             onVerMisPops={onVerMisPops}
                             onPasarPlus={onPasarPlus}
@@ -581,6 +584,7 @@ export const PopsAppInicio = ({
                         t={t}
                         plan={plan}
                         puedeCrear={puedeCrear}
+                       
                         onCrear={onCrear}
                         onVerMisPops={onVerMisPops}
                         onPasarPlus={onPasarPlus}

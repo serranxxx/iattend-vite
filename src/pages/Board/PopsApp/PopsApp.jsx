@@ -17,7 +17,7 @@ import { irAStripePlus } from './suscripcionPlus'
 import { crearPopGratis } from '../../PlannerEvent/plannerEventApi'
 import { leerBorrador } from '../../../modules/SideEvents/PopInvitado/borradorPop'
 import { tomarAccionPendiente } from '../../../helpers/invitation/espacios'
-import { ponerVistaPlan, useVistaPlanAdmin, VISTAS_PLAN } from './vistaPlanAdmin'
+import { PLUS_PARA_TODOS, ponerVistaPlan, useVistaPlanAdmin, VISTAS_PLAN } from './vistaPlanAdmin'
 import { MenuEspacios } from '../EspacioSelector'
 import { PlannerFeedback } from '../PlannerFeedback'
 import { ChipPlan, CintaPlus } from './PopsPlus/PopsPlus'
@@ -66,7 +66,7 @@ export const LogoPops = ({ plus, tam = 30 }) => (
 export const PopsApp = ({
     user, greeting, pagina, onPagina, pops = [], clientes = [], cargando = false, esCliente,
     puedeCambiarEspacio, resumenEspacios, onCambiarEspacio, botonRef,
-    puedeCrear, onEnviarACliente, onAbrir, onConoce, onLogout, pie, movil = false,
+    puedeCrear, popsGratis = null, onEnviarACliente, onAbrir, onConoce, onLogout, pie, movil = false,
 }) => {
     const { t, i18n } = useTranslation()
     const navigate = useNavigate()
@@ -146,9 +146,28 @@ export const PopsApp = ({
     // 3 Pops activos (Free), el aviso de límite en lugar del menú.
     const [crearAbierto, setCrearAbierto] = useState(false) // false · 'menu' · 'mail'
     const makePopRef = useRef(null)
-    const crear = () => (plan.enLimite ? setModal(true) : setCrearAbierto(v => (v ? false : 'menu')))
-    const enviarPop = () => (plan.enLimite ? setModal(true) : setCrearAbierto('mail'))
-    const sinPops = todos.length === 0
+    // Cada Pop gasta uno de los Pops gratis que Admin le asignó (planner_benefits
+    // .free_flash_events, de GET /api/planner/beneficios); sin ninguno, todo lo
+    // que crea un Pop se apaga. Mientras carga (null) no se bloquea: el backend
+    // también lo revisa (409 SIN_POPS_GRATIS). Administración no gasta.
+    // Sin Pops gratis (o mientras cargan) Make a Pop no aparece en ningún lado.
+    const sinGratis = !esAdmin && !(popsGratis > 0)
+    const puedeCrearPop = puedeCrear && !sinGratis
+    // Badge de Make a Pop: los Pops que le quedan (Administración no gasta: ∞).
+    const badgeGratis = esAdmin ? '∞' : (popsGratis > 0 ? String(popsGratis) : null)
+    const badge = badgeGratis && (
+        <span className={s.badgeGratis} aria-label={esAdmin ? undefined : t('pops_app.pops_left', { count: popsGratis })}>{badgeGratis}</span>
+    )
+    const crear = () => {
+        if (sinGratis) return
+        if (plan.enLimite) setModal(true)
+        else setCrearAbierto(v => (v ? false : 'menu'))
+    }
+    const enviarPop = () => {
+        if (sinGratis) return
+        if (plan.enLimite) setModal(true)
+        else setCrearAbierto('mail')
+    }
 
     // Acción del link de entrada (landing de Pops / editor sin cuenta, ver
     // `destinoDeLogin` en espacios.js), una sola vez y se quita de la URL:
@@ -214,7 +233,7 @@ export const PopsApp = ({
     // Free: la cinta navy (escritorio); prueba gratis: la cinta lima "Quedarme
     // con Pops+", también en el celular. Con Pops+ (pagado) no hay cinta.
     // Free y la prueba gratis llevan su cinta en todas las páginas (también en la tabla).
-    const conCinta = Boolean(plan.prueba) || !plan.plus
+    const conCinta = !PLUS_PARA_TODOS && (Boolean(plan.prueba) || !plan.plus)
 
     const pestanas = [
         { key: 'inicio', label: t('pops_app.tab_home') },
@@ -270,7 +289,7 @@ export const PopsApp = ({
     }
     const selector = (
         <button type='button' ref={botonRef} className={s.selector} disabled={!puedeCambiarEspacio}>
-            <LogoPops plus={plan.plus} />
+            <LogoPops plus={plan.plus && !PLUS_PARA_TODOS} />
             <span className={s.byIattend}>by I attend</span>
             {puedeCambiarEspacio && <ChevronDown size={15} className={s.flechita} />}
         </button>
@@ -287,14 +306,16 @@ export const PopsApp = ({
                 <span className={`${s.avatar} ${s.avatarChico}`}>{inicial}</span>
                 <span className={s.menuNombre}><b>{nombre}</b><small>{user?.email}</small></span>
             </div>
-            {plan.plus ? (
+            {/* Pops+ para todos: sin tarjeta del plan (ni precio, cobro ni pagos). */}
+            {PLUS_PARA_TODOS ? null : plan.plus ? (
                 <div className={s.planPlus}>
                     <div className={s.planPlusCabeza}>
                         <LogoPops plus tam={26} />
                         <span className={s.activa}>{t(plan.prueba ? 'pops_app.trial' : 'pops_app.active')}</span>
                     </div>
                     {/* Prueba gratis: solo el chip "Prueba gratis", sin cobro, fechas ni pagos. */}
-                    {!plan.prueba && (
+                    {/* Pops+ sin Stripe (dado a mano o admin): tampoco hay renovación ni cobro. */}
+                    {plan.pagada && (
                         <div className={s.planDatos}>
                             <span><small>{t(plan.cancelada ? 'pops_app.ends_on' : 'pops_app.next_renewal')}</small><b>{renovacion}</b></span>
                             <span><small>{t('pops_app.charge')}</small><b>{t('pops_app.price_month_mxn', { price: PRECIO_PLUS })}</b></span>
@@ -312,11 +333,11 @@ export const PopsApp = ({
                                 <div className={s.pista}><span style={{ width: `${Math.max(2, pctMb)}%` }} /></div>
                             </div>
                             <div className={s.planBotones}>
-                                <button type='button' onClick={irAPagos}>{t('pops_app.billing_short')}</button>
+                                {plan.pagada && <button type='button' onClick={irAPagos}>{t('pops_app.billing_short')}</button>}
                                 <button type='button' onClick={() => message.info(t('pops_app.soon'))}>{t('pops_app.buy_space')}</button>
                             </div>
                         </>
-                    ) : (
+                    ) : plan.pagada && (
                         <button type='button' className={s.planLink} onClick={irAPagos}>{t('pops_app.billing_link')}</button>
                     )}
                 </div>
@@ -328,7 +349,7 @@ export const PopsApp = ({
                     <button type='button' className={s.ctaLima} onClick={pasarPlus} disabled={yendo}>{t(yendo ? 'pops_app.going_stripe' : 'pops_plus_app.go_plus')}</button>
                 </div>
             )}
-            {plan.plus && !movil && (
+            {plan.plus && (!movil || PLUS_PARA_TODOS) && (
                 <div className={s.planFree}>
                     <div className={s.planFreeCabeza}><b>{t('pops_app.space')}</b><span><b>{mbTexto}</b></span></div>
                     <div className={s.pista}><span style={{ width: `${Math.max(2, pctMb)}%` }} /></div>
@@ -354,7 +375,7 @@ export const PopsApp = ({
             )}
             {/* Administración: ver la app como una cuenta Free, Pops+ o en prueba
                 (solo en este navegador; tocar la elegida vuelve al plan real). */}
-            {esAdmin && (
+            {esAdmin && VISTAS_PLAN.length > 0 && (
                 <div className={s.verComo} role='group' aria-label={t('pops_plus_app.view_as')}>
                     <span className={s.verComoEtiqueta}>{t('pops_plus_app.view_as')}</span>
                     <div className={s.verComoBotones}>
@@ -388,13 +409,13 @@ export const PopsApp = ({
                 onClick={() => setHojaEspacio(true)}
                 aria-label={t('invitations.space_switch_title')}
             >
-                <LogoPops plus={plan.plus} tam={24} />
+                <LogoPops plus={plan.plus && !PLUS_PARA_TODOS} tam={24} />
                 <span className={s.byIattend}>by I attend</span>
                 {puedeCambiarEspacio && <ChevronDown size={13} className={s.flechita} />}
             </button>
             <div className={s.derechaMovil}>
                 {/* Free y Pops+ (sin el botón de compra); la prueba se ve en su hoja. */}
-                <ChipPlan plan={plan} onPasarPlus={pasarPlus} movil />
+                {!PLUS_PARA_TODOS && <ChipPlan plan={plan} onPasarPlus={pasarPlus} movil />}
                 {/* Sin avatar: la cuenta ya está en la barra de abajo (Cuenta). */}
             </div>
         </header>
@@ -413,9 +434,10 @@ export const PopsApp = ({
             {tabMovil('inicio', t('pops_app.tab_home'), House, () => onPagina('inicio'), pagina === 'inicio' && !menu)}
             {tabMovil('mispops', t('pops_app.tab_my_pops'), LayoutList, () => onPagina('mispops'), pagina === 'mispops' && !menu)}
             <span className={s.masCelda}>
-                {puedeCrear && (
+                {puedeCrearPop && (
                     <button type='button' className={s.masMovil} onClick={crear} aria-label={t('pops_app.make_a_pop')}>
                         <Plus size={30} strokeWidth={2.6} />
+                        {badge}
                     </button>
                 )}
             </span>
@@ -469,11 +491,12 @@ export const PopsApp = ({
 
                 <div className={s.derecha}>
                     {/* Free: anillos de Pops activos y espacio + Pops+ (abre su dropdown). */}
-                    <ChipPlan plan={plan} onPasarPlus={pasarPlus} />
-                    {pagina !== 'inicio' && !sinPops && puedeCrear && (
+                    {!PLUS_PARA_TODOS && <ChipPlan plan={plan} onPasarPlus={pasarPlus} />}
+                    {pagina !== 'inicio' && puedeCrearPop && (
                         <button type='button' ref={makePopRef} className={s.makePop} aria-label={t('pops_app.make_a_pop')} data-abierto={crearAbierto === 'menu' || undefined} aria-expanded={crearAbierto === 'menu'} onClick={crear}>
                             <span className={s.makePopMas}><Plus size={20} strokeWidth={2.6} /></span>
                             <span className={s.makePopTexto}>{t('pops_app.make_a_pop')}</span>
+                            {badge}
                         </button>
                     )}
                     <div className={s.avatarWrap} ref={menuRef}>
@@ -501,7 +524,8 @@ export const PopsApp = ({
                         confirmados={confirmados}
                         plan={plan}
                         aviso={aviso}
-                        puedeCrear={puedeCrear}
+                        puedeCrear={puedeCrearPop}
+                        sinGratis={sinGratis}
                         onCrear={crear}
                         onConoce={onConoce}
                         onAbrir={onAbrir}
@@ -520,7 +544,8 @@ export const PopsApp = ({
                         plan={plan}
                         aviso={aviso}
                         esCliente={esCliente}
-                        puedeCrear={puedeCrear}
+                        puedeCrear={puedeCrearPop}
+                        sinGratis={sinGratis}
                         onCrear={crear}
                         onEnviarPop={enviarPop}
                         onEnviarACliente={onEnviarACliente}
@@ -529,11 +554,11 @@ export const PopsApp = ({
                         onTabla={abrirTabla}
                     />
                 )}
-                {pagina === 'plus' && (
+                {pagina === 'plus' && !PLUS_PARA_TODOS && (
                     <TablaCompleta movil={movil} esFree={!plan.plus} prueba={Boolean(plan.prueba)} onVolver={() => onPagina('inicio')} onPlus={pasarPlus} />
                 )}
-                {MOSTRAR_IDEAS && pagina === 'ideas' && <PopsAppIdeas movil={movil} plan={plan} puedeCrear={puedeCrear} onUsarIdea={crear} />}
-                {pagina === 'pagos' && (
+                {MOSTRAR_IDEAS && pagina === 'ideas' && <PopsAppIdeas movil={movil} plan={plan} puedeCrear={puedeCrearPop} onUsarIdea={crear} />}
+                {pagina === 'pagos' && !PLUS_PARA_TODOS && (
                     <PopsAppPagos plan={plan} yendo={yendo} onVolver={() => onPagina('inicio')} onPortal={abrirPagos} onPlus={pasarPlus} />
                 )}
                 {pie}
@@ -543,7 +568,7 @@ export const PopsApp = ({
                 abierto={Boolean(crearAbierto)}
                 pasoInicial={crearAbierto || 'menu'}
                 onCerrar={() => setCrearAbierto(false)}
-                anclaRef={pagina !== 'inicio' && !sinPops ? makePopRef : null}
+                anclaRef={pagina !== 'inicio' ? makePopRef : null}
                 movil={movil}
                 plus={plan.plus}
                 onSoloPlus={() => message.info(t('pop_flow.plus_only'))}
