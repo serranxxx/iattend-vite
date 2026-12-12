@@ -22,13 +22,11 @@
 .pagina { display: block; width: 100%; height: auto; user-select: none; }
 .botones {
     position: absolute; left: 0; right: 0; bottom: 0;
-    display: flex; gap: 10px; padding: 14px 16px 20px;
-    background: linear-gradient(to top, rgba(0, 0, 0, 0.28), transparent);
+    display: flex; justify-content: center; padding: 14px 16px 20px;
     cursor: pointer;
 }
 .boton {
-    flex: 1; display: grid; place-items: center; height: 48px; border-radius: 99px;
-    color: #fff; font-size: 14px; font-weight: 600;
+    display: grid; place-items: center; height: 48px; padding: 0 36px; border-radius: 99px;
+    color: #fff; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
 }
-.boton[data-secundario] { background: rgba(255, 255, 255, 0.92); }

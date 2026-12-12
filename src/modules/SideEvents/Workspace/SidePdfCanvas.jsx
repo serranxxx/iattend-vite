@@ -1,6 +1,6 @@
 /*
   Pieza del editor de escritorio de un side event / Pop en PDF: las páginas a
-  todo el ancho con scroll y los botones para confirmar flotando abajo, como
+  todo el ancho con scroll y la píldora Confirmar del dock flotando abajo, como
   la página del invitado (iattend-events). Es solo una vista: los botones de
   verdad, el pase, el formulario y la ubicación se ven en "Ver en vivo".
   Tocar el PDF abre Mi PDF; los botones, Información del evento.
@@ -29,9 +29,9 @@ export const SidePdfCanvas = ({ body, onEditarPdf, onEditarInfo }) => {
                     />
                 ))}
             </div>
+            {/* La página confirma con el dock de la invitación (píldora CONFIRMAR). */}
             <div className={s.botones} onClick={onEditarInfo}>
-                <span className={s.boton} style={{ background: color }}>Asistiré</span>
-                <span className={s.boton} data-secundario style={{ color }}>No asistiré</span>
+                <span className={s.boton} style={{ background: color }}>Confirmar</span>
             </div>
         </div>
     )
