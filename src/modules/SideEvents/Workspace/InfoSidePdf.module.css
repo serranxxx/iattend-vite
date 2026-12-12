@@ -1,0 +1,10 @@
+/* Información del evento de un side event / Pop en PDF (InfoSidePdf.jsx).
+   El resto de los estilos son los del panel Ubicación (AccesoPanel.module.css). */
+.intro { margin: 0; font-size: 13px; line-height: 1.45; color: #6E6E78; }
+.seccion {
+    display: flex; flex-direction: column; gap: 12px;
+    padding-top: 16px; border-top: 1px solid #ECECF0;
+}
+.tres { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; }
+.picker:global(.ant-picker) { width: 100%; height: 40px; border-radius: 12px; border-color: #D6D6DC; }
+.notas:global(.ant-input) { border-radius: 12px; border-color: #D6D6DC; font-size: 14px; }

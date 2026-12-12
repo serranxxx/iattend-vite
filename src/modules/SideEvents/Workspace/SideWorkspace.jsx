@@ -39,6 +39,10 @@ import { AccesoPanel } from '../Acceso/AccesoPanel'
 import { normalizarAcceso, publicoDeAcceso } from '../acceso'
 import { patrocinadoresDe } from '../patrocinadores'
 import { BarraPruebaPlus, NotasPlus } from '../PlanPops/PruebaPlus'
+import { PdfToolPanel } from '../../Invitation/Pdf/PdfToolPanel'
+import { InfoSidePdf } from './InfoSidePdf'
+import { SidePdfCanvas } from './SidePdfCanvas'
+import { confirmarVolverAlDiseno, conPdf, conPdfMejorado, esSidePdf, pdfEnUsoFuera, sinPdf } from './pdfSideEvent'
 
 // Área de trabajo del editor de side events / Pops en escritorio,
 // con la misma experiencia que el editor de la invitación (ver
@@ -84,7 +88,10 @@ export const SideWorkspace = ({
     /* ── Riel y panel ── */
     const [activeTool, setActiveTool] = useState('design')
     const [toolOpen, setToolOpen] = useState(false)
-    const tools = TOOLS.filter((x) => !x.pop || esPop)
+    // Side event en PDF (pdfSideEvent.js): Mi PDF e Información del evento;
+    // sin las herramientas del diseño que no aplican sobre el PDF.
+    const enPdf = esSidePdf(current?.body)
+    const tools = TOOLS.filter((x) => (!x.pop || esPop) && (!x.soloPdf || enPdf) && (!x.sinPdf || !enPdf))
         .map((x) => ({
             ...x,
             title: t(`side_events.ws_tool_${x.id}`),
@@ -389,10 +396,24 @@ export const SideWorkspace = ({
         generals: { fonts: { titles: { typeFace: body.title?.font ?? 'Poppins' }, body: { typeFace: 'Poppins' } }, colors: { accent: '#29262D' } },
     }
 
+    // Destino del panel Mi PDF (el mismo de la invitación): el body del side event.
+    const destinoPdf = {
+        enPdf,
+        pdf: body.pdf,
+        pieza: 'tu evento',
+        listo: '',
+        usar: (ficha) => { deselect(); onChange((prev) => ({ ...prev, body: conPdf(prev.body, ficha) })); openTool('pdf_info') },
+        mejorado: (anterior, nueva) => onChange((prev) => ({ ...prev, body: conPdfMejorado(prev.body, anterior, nueva) })),
+        volver: () => confirmarVolverAlDiseno(() => { onChange((prev) => ({ ...prev, body: sinPdf(prev.body) })); openTool('design') }),
+        enUso: (carpetaPdf) => pdfEnUsoFuera({ carpeta: carpetaPdf, invitationId: current?.invitation_id, propioId: current?.id }),
+    }
+
     const renderTool = (id) => (
         // Mis PNG (efectos): "Elegir de Subidos" abre Subidos en modo elegir
         // y al elegir regresa a Diseño.
-        id === 'design' ? <DesignPanel {...panelProps} onPickImage={(agregar) => pickMedia({}, (url) => { agregar(url); setActiveTool('design'); setToolOpen(true) })} />
+        id === 'pdf' ? <PdfToolPanel invitationID={carpeta} destino={destinoPdf} onOpenTool={openTool} />
+            : id === 'pdf_info' ? <InfoSidePdf current={current} onChange={onChange} setBody={setBody} esPop={esPop} />
+            : id === 'design' ? <DesignPanel {...panelProps} onPickImage={(agregar) => pickMedia({}, (url) => { agregar(url); setActiveTool('design'); setToolOpen(true) })} />
             // El mismo panel Elementos de la invitación (catálogo de íconos,
             // formas, ilustraciones, textos, líneas y decoraciones); lo que se
             // suelta en la pieza llega por `iattend-layer-drop`.
@@ -443,6 +464,9 @@ export const SideWorkspace = ({
             card={CARD}
             canvas={(
                 <div className={own.canvasWrap} data-morph="stage" data-morphing={stageMorphState} data-tour="canvas" data-presencia-pieza>
+                    {enPdf ? (
+                        <SidePdfCanvas body={body} onEditarPdf={() => openTool('pdf')} onEditarInfo={() => openTool('pdf_info')} />
+                    ) : (
                     <SideCanvas
                         key={current?.id}
                         current={current}
@@ -466,10 +490,11 @@ export const SideWorkspace = ({
                         dibujoEn={dibujoEnValido}
                         ajustarFoto={ajustandoFoto && section === 'background' ? fotoElegida : null}
                     />
+                    )}
                     {/* Pops+: notas a mano que señalan lo que es de Plus en la pieza. */}
                     {!inmersivo && pruebaPlus?.etiquetas?.length > 0 && <NotasPlus etiquetas={pruebaPlus.etiquetas} />}
                     {/* Con Patrocinadores elegido, la leyenda dice dónde se ven. */}
-                    {!inmersivo && <span className={own.caption}>{esPop && section === 'sponsors'
+                    {!inmersivo && <span className={own.caption}>{enPdf ? t('side_events.canvas_caption_pdf') : esPop && section === 'sponsors'
                         ? t(patrocinadoresDe(body).items.length ? `side_events.sponsors_caption_${patrocinadoresDe(body).layout}` : 'side_events.sponsors_caption_empty')
                         : t('side_events.canvas_caption')}</span>}
                 </div>
@@ -493,7 +518,7 @@ export const SideWorkspace = ({
             onBlur={deselect}
             bar={bar}
             // Capas: las capas reales de la pieza (contenido, elementos, fondo).
-            hasLayers
+            hasLayers={!enPdf}
             layers={(
                 <SideLayers
                     stickers={stickers}

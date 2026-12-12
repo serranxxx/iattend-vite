@@ -109,7 +109,7 @@ export const EditorMovil = ({
     // Panel abierto en el drawer (sigue montado mientras se cierra).
     const [drawer, setDrawer] = useState(null)
     const [cerrando, setCerrando] = useState(false)
-    const herramientas = HERRAMIENTAS.filter((x) => !x.hidden && (!x.pop || esPop))
+    const herramientas = HERRAMIENTAS.filter((x) => !x.hidden && !x.escritorio && (!x.pop || esPop))
 
     // ── Modo dibujo ──
     const [dibujando, setDibujando] = useState(false)

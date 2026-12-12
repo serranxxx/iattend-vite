@@ -1,18 +1,25 @@
-import { ClipboardList, CloudUpload, Handshake, Images, Link2, ListOrdered, Palette, PenLine, Shapes, Ticket, Users, Video } from 'lucide-react'
+import { ClipboardList, CloudUpload, FileText, Handshake, Images, Info, Link2, ListOrdered, Palette, PenLine, Shapes, Ticket, Users, Video } from 'lucide-react'
 
 /*
   Herramientas del editor de un side event / Pop: el riel de escritorio
   (SideWorkspace → EditorShell) y el footer del celular (Movil/EditorMovil).
-  `pop`: solo en un Pop; `hidden`: sin ícono (se abren al elegir su capa).
+  `pop`: solo en un Pop; `hidden`: sin ícono (se abren al elegir su capa);
+  `escritorio`: no va en el footer del celular; `soloPdf`: solo con el side
+  event en PDF (`body.formato === 'pdf'`); `sinPdf`: se oculta en PDF.
   Títulos: side_events.ws_tool_<id> (y _hint).
 */
 export const HERRAMIENTAS = [
+    // Mi PDF (Invitation/Pdf/PdfToolPanel con `destino`, pdfSideEvent.js):
+    // el side event es un PDF ya diseñado en lugar del diseño de I attend.
+    { id: 'pdf', icon: FileText, escritorio: true },
+    // Información del evento en PDF (InfoSidePdf): fecha, lugar y notas.
+    { id: 'pdf_info', icon: Info, escritorio: true, soloPdf: true },
     { id: 'design', icon: Palette },
-    { id: 'elements', icon: Shapes, pop: true },
-    { id: 'photos', icon: Images },
+    { id: 'elements', icon: Shapes, pop: true, sinPdf: true },
+    { id: 'photos', icon: Images, sinPdf: true },
     // Dibujar a mano sobre la pieza (handoff "Herramienta Dibujar"): abrirla
     // activa el modo dibujo; cada trazo queda como un elemento "Dibujo".
-    { id: 'draw', icon: PenLine, pop: true },
+    { id: 'draw', icon: PenLine, pop: true, sinPdf: true },
     { id: 'uploads', icon: CloudUpload },
     // Imagen del link (LinkPanel): vista previa en WhatsApp y su imagen,
     // automática (la portada) o propia.

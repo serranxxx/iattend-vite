@@ -1,0 +1,35 @@
+/* Pieza de un side event en PDF (SidePdfCanvas.jsx): mide lo mismo que la
+   de SideCanvas en escritorio (.card + .cardIphone, 357 × 631). */
+.card {
+    position: relative;
+    width: 357px;
+    height: 631px;
+    border-radius: 24px;
+    overflow: hidden;
+    background: #fff;
+    box-shadow: 0 24px 60px rgba(12, 23, 27, 0.28), 0 2px 8px rgba(12, 23, 27, 0.12);
+    font-family: Poppins, sans-serif;
+}
+.scroll {
+    height: 100%;
+    overflow-y: auto;
+    scrollbar-width: none;
+    cursor: pointer;
+    padding-bottom: 96px;
+    box-sizing: border-box;
+    outline: none;
+}
+.scroll::-webkit-scrollbar { display: none; }
+.pagina { display: block; width: 100%; height: auto; user-select: none; }
+.botones {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    display: flex; gap: 10px; padding: 14px 16px 20px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.28), transparent);
+    cursor: pointer;
+}
+.boton {
+    flex: 1; display: grid; place-items: center; height: 48px; border-radius: 99px;
+    color: #fff; font-size: 14px; font-weight: 600;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+.boton[data-secundario] { background: rgba(255, 255, 255, 0.92); }

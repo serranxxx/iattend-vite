@@ -110,7 +110,11 @@ export const llenarConLia = async ({ invitationID, ficha, file = null, setInvita
     }
 }
 
-export const useSubirPdf = ({ invitationID, setInvitation, setSaved }) => {
+// `alUsar(ficha)` / `alMejorar(anterior, nueva)`: otro destino que la
+// invitación (un side event: Workspace/pdfSideEvent.js); sin ellos, la
+// invitación de siempre. `lia`: leer el PDF para "Información del evento"
+// (solo la invitación). `listo`: el final del aviso al subir.
+export const useSubirPdf = ({ invitationID, setInvitation, setSaved, alUsar, alMejorar, lia = true, listo = 'Publica para que lo vean tus invitados.' }) => {
     const [progreso, setProgreso] = useState(progresoActual)
     const inputRef = useRef(null)
 
@@ -129,11 +133,12 @@ export const useSubirPdf = ({ invitationID, setInvitation, setSaved }) => {
         try {
             const ficha = await subirPdf({ file, invitationID, onProgreso: avisar })
             if (!ficha) return
-            usarFichaPdf(setInvitation, setSaved, ficha)
-            message.success(`${ficha.paginas} ${ficha.paginas === 1 ? 'página lista' : 'páginas listas'}.${avisoLinks(ficha)} Publica para que lo vean tus invitados.`)
+            if (alUsar) alUsar(ficha)
+            else usarFichaPdf(setInvitation, setSaved, ficha)
+            message.success(`${ficha.paginas} ${ficha.paginas === 1 ? 'página lista' : 'páginas listas'}.${alUsar ? '' : avisoLinks(ficha)} ${listo}`.trim())
             // Lia lee el PDF y llena lo vacío de "Información del evento"
             // (sin esperar: el PDF ya quedó; esto tarda unos segundos).
-            llenarConLia({ invitationID, ficha, file, setInvitation, setSaved })
+            if (lia) llenarConLia({ invitationID, ficha, file, setInvitation, setSaved })
         } catch (error) {
             console.error('Error al subir el PDF:', error)
             message.error(error?.message || 'No se pudo leer el PDF')
@@ -152,6 +157,11 @@ export const useSubirPdf = ({ invitationID, setInvitation, setSaved }) => {
         try {
             const nueva = await mejorarPdf({ ficha, invitationID, onProgreso: avisar })
             if (!nueva) return
+            if (alMejorar) {
+                alMejorar(ficha, nueva)
+                message.success(`Listo: tu PDF ya está en alta resolución. ${listo}`.trim())
+                return
+            }
             setInvitation((prev) => {
                 const actual = carpetaDePdf(prev?.pdf)
                 if (actual !== carpetaDePdf(ficha) && actual !== carpetaDePdf(nueva)) return prev
