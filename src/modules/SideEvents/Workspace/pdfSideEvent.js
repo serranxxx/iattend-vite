@@ -11,9 +11,9 @@
   la misma de Subidos), así cuenta para su espacio.
 
   La "Información del evento" (InfoSidePdf) usa los campos que el side event
-  ya tiene, para que WhatsApp, Wallet, calendario y la página sigan igual:
-  `name` (columna), `hour` / `dates` / `ends`, `place_name`, `address` y
-  `extras` (notas). La primera página es la imagen del link si el
+  ya tiene: `name` (columna), `hour` / `dates` / `ends`, `place_name` y
+  `address`. En la página no sale nada debajo del PDF: van al WhatsApp, el
+  pase y el calendario. La primera página es la imagen del link si el
   organizador no eligió otra (`body.linkImage`), y `body.image` si estaba
   vacía. Volver al diseño solo quita `formato`: el PDF se queda guardado.
   Events lo pinta en /side-event/:codigo y /side-event-host.

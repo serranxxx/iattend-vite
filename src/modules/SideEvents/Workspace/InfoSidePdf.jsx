@@ -2,10 +2,10 @@
   "Información del evento" de un side event / Pop en PDF (riel → Información,
   solo con `body.formato === 'pdf'`). El PDF es una imagen: aquí se escribe lo
   que I attend necesita saber de él. Más breve que el de la invitación
-  (Invitation/Pdf/InfoEventoPdf.jsx): un side event no lleva familia, regalos
-  ni hospedaje. Escribe los campos que el side event ya tiene (ver
-  pdfSideEvent.js), así WhatsApp, el pase, el calendario, el mapa y el clima
-  de la página siguen funcionando igual.
+  (Invitation/Pdf/InfoEventoPdf.jsx): solo nombre, fecha y lugar. Escribe los
+  campos que el side event ya tiene (ver pdfSideEvent.js). En la página del
+  invitado no se enseña nada debajo del PDF: estos datos van en el mensaje
+  de WhatsApp, el pase y el calendario.
 */
 
 import { useTranslation } from 'react-i18next'
@@ -111,18 +111,6 @@ export const InfoSidePdf = ({ current, onChange, setBody, esPop }) => {
                 </div>
             </section>
 
-            <section className={own.seccion}>
-                <span className={s.titulo}>{t('side_events.pdf_info_notes')}</span>
-                <Input.TextArea
-                    className={own.notas}
-                    value={body.extras ?? ''}
-                    maxLength={600}
-                    autoSize={{ minRows: 3, maxRows: 8 }}
-                    placeholder={t('side_events.pdf_info_notes_ph')}
-                    onChange={(e) => setBody({ extras: e.target.value || null }, { coalesce: 'extras' })}
-                />
-                <span className={s.ayuda}>{t('side_events.pdf_info_notes_hint')}</span>
-            </section>
         </div>
     )
 }
