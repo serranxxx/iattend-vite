@@ -144,8 +144,11 @@ export const PlannerLayout = ({
     const claveTipo = esCliente && user?.uid ? `iattend_tipo_cuenta_${user.uid}` : null
     const tipoGuardado = claveTipo ? leerLocal(claveTipo) : null
     const tipoVigente = loading ? tipoGuardado : (esCliente ? tipoCuenta : null)
-    const forzado = tipoVigente === 'pops' || tipoVigente === 'weddings' ? tipoVigente : null
-    const puedeCambiar = !esCliente || tipoVigente === 'ambos'
+    // Desde el 13 dic 2026 el selector de espacios sale para todos (también
+    // clientes sin Pops, para que descubran Pops): el tipo de cuenta solo
+    // decide en qué espacio arranca si la URL o la última visita no dicen otro.
+    const inicial = tipoVigente === 'pops' ? 'pops' : null
+    const puedeCambiar = true
     useEffect(() => {
         if (!loading && claveTipo) guardarLocal(claveTipo, tipoCuenta)
     }, [loading, claveTipo, tipoCuenta])
@@ -153,10 +156,11 @@ export const PlannerLayout = ({
     const espacioUrl = searchParams.get(ESPACIO_PARAM)
     const seccionUrl = searchParams.get(SECCION_PARAM)
     const popsViejo = seccionUrl === 'pops'
-    const espacio = forzado
-        ?? (popsViejo || espacioUrl === 'pops' ? 'pops'
-            : espacioUrl === 'weddings' ? 'weddings'
-                : leer(ESPACIO_GUARDADO) === 'pops' ? 'pops' : 'weddings')
+    const guardado = leer(ESPACIO_GUARDADO)
+    const espacio = popsViejo || espacioUrl === 'pops' ? 'pops'
+        : espacioUrl === 'weddings' ? 'weddings'
+            : guardado === 'pops' || guardado === 'weddings' ? guardado
+                : inicial ?? 'weddings'
     const enPops = espacio === 'pops'
 
     // Cada espacio con el mismo menú. Pops › Inicio lleva todos sus Pops;

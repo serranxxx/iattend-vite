@@ -28,7 +28,7 @@ import styles from './UploadsPanel.module.css'
 
 // Espacio extra: 10 → 30 MB por 100 créditos (el backend es la fuente:
 // GET /api/storage/package; esto es solo el texto mientras carga).
-const EXTRA = { extra_mb: 30, cost: 100 }
+const EXTRA = { base_mb: 10, extra_mb: 30, cost: 100, mb_cost: 5, levels: [30, 50, 100] }
 const POP_EXTRA = { base_mb: 10, mb_cost: 5, levels: [20, 30] }
 const esVideo = (name) => /\.(mp4|webm|mov|m4v)$/i.test(name)
 const esAudio = (name) => /\.(mp3|wav|m4a|aac|ogg)$/i.test(name)
@@ -144,7 +144,7 @@ export const UploadsPanel = ({ invitation, invitationID, mediaRequest, clearMedi
         try {
             const { data } = esPopQuota
                 ? await axios.post(`${import.meta.env.VITE_API_URL}/api/storage/pop-upgrade`, { side_event_id: quotaId, mb: opcion.mb }, { headers: await liaHeaders() })
-                : await axios.post(`${import.meta.env.VITE_API_URL}/api/storage/upgrade`, { invitation_id: quotaId }, { headers: await liaHeaders() })
+                : await axios.post(`${import.meta.env.VITE_API_URL}/api/storage/upgrade`, { invitation_id: quotaId, mb: opcion.mb }, { headers: await liaHeaders() })
             if (data?.success) {
                 message.success(t('build_editor.up_upgraded', { mb: data.storage_limit_mb }))
                 setBuyOpen(false)
@@ -231,12 +231,14 @@ export const UploadsPanel = ({ invitation, invitationID, mediaRequest, clearMedi
     const used = quota?.used ?? [...files.photos, ...files.pngs, ...files.vectors, ...files.videos].reduce((n, f) => n + f.size, 0)
     const limitMb = quota?.limitMb ?? null
     const ratio = limitMb ? used / (limitMb * MB) : 0
-    // Lo que se puede comprar desde el límite actual: la invitación, un solo
-    // paquete; el Pop, cada nivel arriba del suyo cobrando la diferencia.
+    // Lo que se puede comprar desde el límite actual: cada nivel arriba del
+    // suyo cobrando la diferencia (invitación 30 / 50 / 100 MB, Pop 20 / 30 MB).
+    const niveles = (p) => p.levels?.filter((n) => n > limitMb).map((n) => ({ mb: n, cost: (n - limitMb) * p.mb_cost }))
     const opciones = limitMb == null ? []
         : esPopQuota
-            ? popPkg.levels.filter((n) => n > limitMb).map((n) => ({ mb: n, cost: (n - limitMb) * popPkg.mb_cost }))
-            : (limitMb < pkg.extra_mb ? [{ mb: pkg.extra_mb, cost: pkg.cost }] : [])
+            ? niveles(popPkg)
+            // Backend viejo (sin niveles): el paquete único a 30 MB.
+            : niveles(pkg) ?? (limitMb < pkg.extra_mb ? [{ mb: pkg.extra_mb, cost: pkg.cost }] : [])
     const opcion = opciones.find((o) => o.mb === elegidoMb) ?? opciones[0]
     // Un Pop Free no tiene créditos: no se ofrece ampliar el espacio.
     const popFree = usePopFree()
@@ -375,7 +377,7 @@ export const UploadsPanel = ({ invitation, invitationID, mediaRequest, clearMedi
                                     {!confirming ? (
                                         <>
                                             <strong>{t('build_editor.up_buy_title', { mb: opcion.mb })}</strong>
-                                            {/* Pop: elegir entre los niveles que quedan (15 / 30 MB). */}
+                                            {/* Elegir entre los niveles que quedan. */}
                                             {opciones.length > 1 && (
                                                 <div className={styles.buyOpciones} role="radiogroup">
                                                     {opciones.map((o) => (

@@ -29,10 +29,14 @@ import { confirmarVolverADiseno } from './volverADiseno'
 import { borrarPdf, carpetaDePdf, enUsoPublicado, listarPdfs } from './pdfsSubidos'
 import { MAX_MB, MAX_PAGINAS } from './convertirPdf'
 import styles from './PdfToolPanel.module.css'
+import { useTranslation } from 'react-i18next'
 
 const mb = (bytes) => (bytes / MB).toFixed(1)
+// Hasta dónde se puede ampliar el espacio (el nivel más alto de /api/storage/package).
+const ESPACIO_MAX_MB = 100
 
 export const PdfToolPanel = ({ invitation, invitationID, setInvitation, setSaved, activeLang, onOpenTool, destino = null }) => {
+    const { t } = useTranslation()
     const { cargar, elegir, mejorar, input, progreso, textoProgreso } = useSubirPdf({
         invitationID, setInvitation, setSaved,
         ...(destino ? { alUsar: destino.usar, alMejorar: destino.mejorado, lia: false, listo: destino.listo ?? '' } : {}),
@@ -228,8 +232,8 @@ export const PdfToolPanel = ({ invitation, invitationID, setInvitation, setSaved
                 <div className={styles.meterBar}><span style={{ width: `${Math.min(100, ratio * 100)}%` }} /></div>
                 <div className={styles.meterRow}>
                     <span>{limitMb ? `${mb(used)} MB de ${limitMb} MB` : `${mb(used)} MB usados`}</span>
-                    {limitMb != null && limitMb < 30 && (
-                        <button type="button" className={styles.ampliar} onClick={ampliar}>Ampliar a 30 MB</button>
+                    {limitMb != null && limitMb < ESPACIO_MAX_MB && (
+                        <button type="button" className={styles.ampliar} onClick={ampliar}>{t('build_editor.up_more_space')}</button>
                     )}
                 </div>
                 <span className={styles.meterNote}>Tus PDF cuentan para tu espacio, junto con lo de Subidos.</span>

@@ -55,9 +55,6 @@
     transition: transform 0.2s ease;
 }
 
-.boton[data-abierto] .chevron {
-    transform: rotate(180deg);
-}
 
 /* Header del celular: compacto, sin eyebrow y sin recuadro (handoff
    "Inicio de Pops" · mobile: el logo + ⌄ a secas). */
@@ -210,7 +207,149 @@
     color: #6E6965;
 }
 
-/* ── Menú "Cambiar de espacio" ── */
+/* ── Escritorio: logo (marca) + tarjeta "Estás en" + Cambiar ── */
+
+.bloque {
+    container: espacio / inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.marca {
+    display: flex;
+    padding-left: 6px;
+}
+
+.marca .logoImg {
+    height: 36px;
+}
+
+.tarjeta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 10px;
+    box-sizing: border-box;
+    border: 1.5px solid #E7E3E0;
+    border-radius: 16px;
+    background: #FFFFFF;
+    font-family: 'Poppins', sans-serif;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.tarjeta .iconoImg,
+.tarjeta .icono {
+    width: 40px;
+    height: 40px;
+}
+
+.tarjeta:hover {
+    border-color: #BDB9B6;
+    box-shadow: 0 4px 14px rgba(17, 17, 17, 0.06);
+}
+
+.tarjeta[data-abierto],
+.tarjeta[data-abierto]:hover {
+    border-color: #111;
+}
+
+.tarjeta:focus-visible {
+    outline: 2px solid #111;
+    outline-offset: 2px;
+}
+
+.tarjetaTextos {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+}
+
+.estasEn {
+    white-space: nowrap;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #6E6965;
+}
+
+.tarjetaNombre {
+    font-family: 'Young Serif', Georgia, serif;
+    font-size: 17px;
+    line-height: 1.25;
+    color: #111;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tarjeta[data-espacio='pops'] .tarjetaNombre {
+    font-family: 'Poppins', sans-serif;
+    font-weight: 900;
+    letter-spacing: -0.04em;
+}
+
+/* "Cambiar ⇄": negro en Weddings, lima en Pops. */
+.cambiar {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    padding: 7px 12px;
+    border-radius: 99px;
+    background: #111;
+    color: #FFF;
+    font-family: 'Poppins', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.tarjeta[data-espacio='pops'] .cambiar,
+.cambiar[data-tono='lima'] {
+    background: var(--biz-lima, #CDF22B);
+    color: var(--biz-navy, #0B1F3A);
+    font-weight: 700;
+}
+
+.tarjeta[data-espacio='pops'][data-tema='business'] {
+    border-color: var(--biz-linea);
+    border-radius: 14px;
+}
+
+.tarjeta[data-espacio='pops'][data-tema='craft'] {
+    border: 1.5px dashed var(--craft-linea);
+    border-radius: 4px;
+    background: var(--craft-papel);
+}
+
+.tarjeta[data-espacio='pops'][data-tema='business'][data-abierto],
+.tarjeta[data-espacio='pops'][data-tema='craft'][data-abierto] {
+    border-color: var(--biz-navy);
+}
+
+/* Barra lateral angosta (la de siempre, ~230 px): "Cambiar" se vuelve un
+   círculo con ⇄ para que el nombre del espacio quepa completo. */
+@container espacio (max-width: 279px) {
+    .tarjeta .cambiar {
+        width: 34px;
+        height: 34px;
+        padding: 0;
+        justify-content: center;
+    }
+
+    .tarjeta .cambiarTexto {
+        display: none;
+    }
+}
+
+/* ── Menú "Cambiar a" ── */
 
 .menu {
     display: flex;
@@ -268,9 +407,27 @@
     transition: background 0.15s ease;
 }
 
-.fila:hover,
-.filaActiva {
+.fila:hover {
     background: #F5F3F2;
+}
+
+/* A donde se va: resaltado, con la flecha azul. */
+.filaDestino {
+    background: #F2F4FA;
+}
+
+.filaDestino:hover {
+    background: #E8ECF7;
+}
+
+/* El espacio actual: atenuado, al final. */
+.filaActual {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.filaActual:hover {
+    background: transparent;
 }
 
 .fila:focus-visible {
@@ -335,13 +492,14 @@
     text-overflow: ellipsis;
 }
 
-.check {
+.flechaIr {
     flex-shrink: 0;
-    color: #1C2A44;
+    color: var(--biz-azul, #1E45FB);
+    transition: transform 0.15s ease;
 }
 
-.fila[data-espacio='pops'] .check {
-    color: var(--pops-azul, #2F5BFF);
+.filaDestino:hover .flechaIr {
+    transform: translateX(3px);
 }
 
 /* En el celular, sin recuadro aunque sea Pops o tenga estilo (estas reglas

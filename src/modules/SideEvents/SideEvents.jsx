@@ -1203,12 +1203,9 @@ export const SideEvents = ({ invitado = false }) => {
             </Tooltip>
         )
 
-        // Un Pop no tiene otro lugar desde donde mandar su WhatsApp
-        // (en los side events normales solo se marca a mano): aquí lleva el
-        // botón de envío, con sus créditos propios. aria-disabled para que el
-        // Tooltip con el motivo se vea.
-        if (!esPop) return marcar
-
+        // Enviar la invitación por WhatsApp (side events de boda con los
+        // créditos de la invitación; un Pop con los suyos) y, al lado, marcar
+        // a mano. aria-disabled para que el Tooltip con el motivo se vea.
         const nacional = /^\+52\d+/.test(record.phone_number ?? '')
         const motivo = !nacional
             ? t('guests.tooltip_national_only')

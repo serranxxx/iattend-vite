@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase'
 
 // Límite de storage de "Subidos":
 // · Invitación (migración iattend--backend 2026-10-28c_storage_por_invitacion.sql):
-//   10 MB base, 30 MB comprando espacio extra (100 créditos, POST
+//   10 MB base, ampliable a 30 / 50 / 100 MB (5 créditos por MB de diferencia, POST
 //   /api/storage/upgrade). Cuenta fotos, videos y stickers PNG; NO el Photo
 //   Wall ni el audio de la canción.
 // · Pop (carpeta `flash-<id>`, migraciones 2026-11-01_storage_pops.sql y

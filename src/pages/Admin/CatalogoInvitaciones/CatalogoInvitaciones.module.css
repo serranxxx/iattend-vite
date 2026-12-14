@@ -157,6 +157,10 @@
     display: flex;
     width: 100%;
     height: min(84vh, 920px);
+    /* El mismo redondeo del modal (AdminModal .panel): el panel crema y el de
+       la vista previa se recortan con él. */
+    border-radius: 18px;
+    overflow: hidden;
 }
 
 .leftPanel {
@@ -359,7 +363,7 @@
     flex-direction: column;
     gap: 10px;
     width: 340px;
-    max-height: 360px;
+    max-height: 440px;
     padding: 14px;
     background: #ffffff;
     border-radius: 16px;
@@ -371,6 +375,13 @@
     font-size: 12px;
     font-weight: 600;
     color: #29262D;
+}
+
+.styleTargetsAviso {
+    font-family: 'Poppins', sans-serif;
+    font-size: 11px;
+    line-height: 1.4;
+    color: #A15C00;
 }
 
 .styleTargetsList {
