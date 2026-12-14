@@ -3,7 +3,8 @@ import { supabase } from '../../lib/supabase'
 
 // Límite de storage de "Subidos":
 // · Invitación (migración iattend--backend 2026-10-28c_storage_por_invitacion.sql):
-//   10 MB base, ampliable a 30 / 50 / 100 MB (5 créditos por MB de diferencia, POST
+//   25 MB base (antes 10; iattend--backend 2026-12-14_storage_base_25mb.sql), ampliable a
+//   30 / 50 / 100 MB (5 créditos por MB de diferencia, POST
 //   /api/storage/upgrade). Cuenta fotos, videos y stickers PNG; NO el Photo
 //   Wall ni el audio de la canción.
 // · Pop (carpeta `flash-<id>`, migraciones 2026-11-01_storage_pops.sql y
@@ -52,7 +53,7 @@ export const getStorageQuota = async (target) => {
         // Sin la función (migración sin correr): null, el panel usa su listado.
         used: usage.error ? null : Number(usage.data) || 0,
         // Sin la columna (migración sin correr) no se bloquea nada.
-        limitMb: inv.error ? null : (inv.data?.storage_limit_mb ?? 10),
+        limitMb: inv.error ? null : (inv.data?.storage_limit_mb ?? 25),
     }
 }
 

@@ -41,7 +41,7 @@ export const uploadImagesSupabase = async ({
         useWebWorker: true,
     });
 
-    // Límite de "Subidos" (10 MB / 30 MB) con el peso ya comprimido.
+    // Límite de "Subidos" (25 MB base en la invitación) con el peso ya comprimido.
     if (!(await ensureQuota(invitationID, compressedFile.size))) return;
 
     const filePath = `${invitationID}/${Date.now()}-${compressedFile.name}`;

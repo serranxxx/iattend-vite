@@ -28,7 +28,7 @@ import styles from './UploadsPanel.module.css'
 
 // Espacio extra: 10 → 30 MB por 100 créditos (el backend es la fuente:
 // GET /api/storage/package; esto es solo el texto mientras carga).
-const EXTRA = { base_mb: 10, extra_mb: 30, cost: 100, mb_cost: 5, levels: [30, 50, 100] }
+const EXTRA = { base_mb: 25, extra_mb: 30, cost: 25, mb_cost: 5, levels: [30, 50, 100] }
 const POP_EXTRA = { base_mb: 10, mb_cost: 5, levels: [20, 30] }
 const esVideo = (name) => /\.(mp4|webm|mov|m4v)$/i.test(name)
 const esAudio = (name) => /\.(mp3|wav|m4a|aac|ogg)$/i.test(name)
