@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Input, Popover, Select, Switch } from 'antd'
-import { AlignJustify, Ban, Blend, CircleAlert, Link2, RectangleHorizontal, CopyPlus, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Group, Lock, Pin, PinOff, RotateCw, Scaling, SquareRoundCorner, Trash2, Ungroup } from 'lucide-react'
+import { Input, Popover, Segmented, Select, Switch } from 'antd'
+import { AlignJustify, Ban, Blend, CircleAlert, Copy, Link2, RectangleHorizontal, CopyPlus, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Group, Lock, Pin, PinOff, RotateCw, Scaling, SquareRoundCorner, Trash2, Ungroup } from 'lucide-react'
 import { useFonts } from '../../../../context/FontsContext'
 import { fonts as fallbackFonts } from '../../../../helpers/assets/fonts'
 import { LiveSlider } from './barControls'
@@ -9,7 +9,7 @@ import { grosorVisible, parcheCandado, parcheGrosor, useVector } from '../../../
 import styles from './ElementBar.module.css'
 import pincel from '../../../SideEvents/Workspace/AjustesPincel.module.css'
 import { BarraOpacidad, Garabato } from '../../../SideEvents/Workspace/AjustesPincel'
-import { AR_TRANSPARENTE, ESTILOS_BOTON, GROSORES_BORDE, esTransparente, estiloBoton, estiloMuestra, linkDeBoton } from '../../Pdf/botonesPdf'
+import { AR_TRANSPARENTE, ESTILOS_BOTON, GROSORES_BORDE, destinoBoton, esCopiar, esTransparente, estiloBoton, estiloMuestra, linkDeBoton } from '../../Pdf/botonesPdf'
 
 // Barra de propiedades del elemento suelto elegido en la pieza (arriba del
 // teléfono, como en Canva): color, borde, esquinas, voltear y transparencia;
@@ -66,26 +66,54 @@ const TrazoYOpacidad = ({ grosores, grosor, onGrosor, color, opacity, onOpacity,
     )
 }
 
-// Botón (invitación en PDF): su texto y su link. Se escriben aquí y se
-// guardan al salir del campo o con Enter (un solo paso de deshacer).
+// Botón (invitación en PDF): su texto y qué hace al tocarlo, abrir un link o
+// copiar un texto (`accion: 'copiar'`). Se escriben aquí y se guardan al
+// salir del campo o con Enter (un solo paso de deshacer).
 const TextoYLink = ({ item, onPatch, t }) => {
     const [texto, setTexto] = useState(item.text ?? '')
     const [url, setUrl] = useState(item.url ?? '')
-    useEffect(() => { setTexto(item.text ?? ''); setUrl(item.url ?? '') }, [item.id])
+    const [copiar, setCopiar] = useState(item.copiar ?? '')
+    useEffect(() => { setTexto(item.text ?? ''); setUrl(item.url ?? ''); setCopiar(item.copiar ?? '') }, [item.id])
+    const copia = esCopiar(item)
     const guardar = () => {
         const cambios = {}
         if (texto !== (item.text ?? '')) cambios.text = texto
-        if (url.trim() !== (item.url ?? '')) cambios.url = url.trim()
+        if (!copia && url.trim() !== (item.url ?? '')) cambios.url = url.trim()
+        if (copia && copiar.trim() !== (item.copiar ?? '')) cambios.copiar = copiar.trim()
         if (Object.keys(cambios).length) onPatch(cambios)
     }
     const link = linkDeBoton(url)
     return (
         <div className={styles.botonForm}>
+            <Segmented
+                block
+                size="small"
+                value={copia ? 'copiar' : 'link'}
+                onChange={(v) => onPatch(v === 'copiar' ? { accion: 'copiar', copiar: copiar.trim() } : { accion: null })}
+                options={[
+                    { value: 'link', label: <span className={styles.botonAccion}><Link2 size={13} /> {t('build_editor.btn_action_link')}</span> },
+                    { value: 'copiar', label: <span className={styles.botonAccion}><Copy size={13} /> {t('build_editor.btn_action_copy')}</span> },
+                ]}
+            />
             <label className={styles.botonCampo}>
                 {/* Transparente: el texto no se ve, solo lo lee el lector de pantalla y Capas. */}
                 <span className={styles.popLabel}>{t(esTransparente(item) ? 'build_editor.btn_text_hidden' : 'build_editor.btn_text')}</span>
                 <Input value={texto} maxLength={40} placeholder={t('build_editor.btn_default_text')} onChange={(e) => setTexto(e.target.value)} onBlur={guardar} onPressEnter={guardar} />
             </label>
+            {copia ? (
+            <label className={styles.botonCampo}>
+                <span className={styles.popLabel}>{t('build_editor.btn_copy_text')}</span>
+                <Input.TextArea
+                    value={copiar}
+                    autoSize={{ minRows: 1, maxRows: 4 }}
+                    maxLength={500}
+                    placeholder={t('build_editor.btn_copy_placeholder')}
+                    onChange={(e) => setCopiar(e.target.value)}
+                    onBlur={guardar}
+                />
+                <span className={styles.botonAyuda}>{t('build_editor.btn_copy_hint')}</span>
+            </label>
+            ) : (
             <label className={styles.botonCampo}>
                 <span className={styles.popLabel}>{t('build_editor.btn_link')}</span>
                 <Input
@@ -101,7 +129,8 @@ const TextoYLink = ({ item, onPatch, t }) => {
                     {url.trim() && !link ? t('build_editor.btn_link_invalid') : t('build_editor.btn_link_hint')}
                 </span>
             </label>
-            {link && /^https?:/i.test(link) && (
+            )}
+            {!copia && link && /^https?:/i.test(link) && (
                 <a className={styles.botonProbar} href={link} target="_blank" rel="noopener noreferrer">{t('build_editor.btn_try')}</a>
             )}
         </div>
@@ -212,9 +241,9 @@ export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, grou
                 <>
                     {pop('link', <TextoYLink item={item} onPatch={onPatch} t={t} />, (
                         <button type="button" className={styles.textBtn} data-on={open === 'link' || undefined} title={t('build_editor.btn_link')}>
-                            <Link2 size={17} />
+                            {esCopiar(item) ? <Copy size={17} /> : <Link2 size={17} />}
                             <span className={styles.botonEtiqueta}>{item.text?.trim() || t(esTransparente(item) ? 'build_editor.btn_style_transparente' : 'build_editor.lp_el_boton')}</span>
-                            {!linkDeBoton(item.url) && <CircleAlert size={14} className={styles.botonFalta} aria-label={t('build_editor.btn_no_link')} />}
+                            {!destinoBoton(item) && <CircleAlert size={14} className={styles.botonFalta} aria-label={t(esCopiar(item) ? 'build_editor.btn_no_copy' : 'build_editor.btn_no_link')} />}
                         </button>
                     ))}
                     <span className={styles.divider} />

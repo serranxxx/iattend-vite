@@ -10,10 +10,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { message } from 'antd'
-import { CircleAlert, Link2, Loader2 } from 'lucide-react'
+import { CircleAlert, Copy, Link2, Loader2 } from 'lucide-react'
 import { addLayerItem, startLayerDrag, tocarParaAgregar } from '../Build/PageSections/layerItems'
 import { SECCION_PDF } from './pdfInvitacion'
-import { ESTILOS_BOTON, botonNuevo, esTransparente, estiloMuestra, linkDeBoton, zonasDeLinks } from './botonesPdf'
+import { ESTILOS_BOTON, botonNuevo, destinoBoton, esCopiar, esTransparente, estiloMuestra, linkDeBoton, zonasDeLinks } from './botonesPdf'
 import { completarLinks } from './convertirPdf'
 import { agregarZonasDeLinks, avisoLinks } from './useSubirPdf'
 import styles from './BotonesPanel.module.css'
@@ -24,7 +24,7 @@ const ATAJOS = ['location', 'gifts', 'hotel', 'whatsapp', 'dresscode', 'more']
 export const BotonesPanel = ({ invitation, onElegir, setInvitation, setSaved }) => {
     const { t } = useTranslation()
     const botones = (invitation?.decorations?.[SECCION_PDF] ?? []).filter((it) => it.kind === 'boton')
-    const sinLink = botones.filter((b) => !linkDeBoton(b.url)).length
+    const sinLink = botones.filter((b) => !destinoBoton(b)).length
 
     // Links que ya trae el PDF: se ofrecen si aún no se leyeron (PDF subido
     // antes de esto, sin `pdf.links`) o si alguno ya no tiene botón encima
@@ -93,6 +93,26 @@ export const BotonesPanel = ({ invitation, onElegir, setInvitation, setSaved }) 
                         </div>
                     )
                 })}
+                {/* Para copiar: no abre nada, copia un texto (CLABE, código…). */}
+                {(() => {
+                    const item = botonNuevo(invitation, { text: t('build_editor.btn_copy_default'), copiar: true })
+                    return (
+                        <div
+                            className={styles.tarjeta}
+                            data-estilo="copiar"
+                            role="button"
+                            tabIndex={0}
+                            title={t('build_editor.btn_style_copiar')}
+                            onPointerDown={(e) => agregar(e, item)}
+                            onKeyDown={(e) => { if (e.key === 'Enter') addLayerItem(item, SECCION_PDF) }}
+                        >
+                            <span className={styles.muestra} data-estilo="copiar" style={estiloMuestra(item)}>
+                                <Copy size={13} /> {item.text}
+                            </span>
+                            <span className={styles.nombre}>{t('build_editor.btn_style_copiar')}</span>
+                        </div>
+                    )
+                })()}
             </div>
 
             <span className={styles.etiqueta}>{t('build_editor.btn_shortcuts')}</span>
@@ -126,12 +146,15 @@ export const BotonesPanel = ({ invitation, onElegir, setInvitation, setSaved }) 
                     )}
                     <div className={styles.lista}>
                         {botones.map((b) => {
-                            const link = linkDeBoton(b.url)
+                            const link = esCopiar(b) ? null : linkDeBoton(b.url)
+                            const copia = esCopiar(b) ? destinoBoton(b) : null
                             return (
                                 <button key={b.id} type="button" className={styles.fila} onClick={() => elegir(b)}>
                                     <span className={styles.miniBoton} style={estiloMuestra(b)}>{b.text?.trim() || t(esTransparente(b) ? 'build_editor.btn_style_transparente' : 'build_editor.lp_el_boton')}</span>
-                                    <span className={styles.link} data-falta={!link || undefined}>
-                                        {link ? <><Link2 size={12} /> {link.replace(/^(https?:\/\/|mailto:|tel:)/i, '')}</> : t('build_editor.btn_no_link')}
+                                    <span className={styles.link} data-falta={!destinoBoton(b) || undefined}>
+                                        {esCopiar(b)
+                                            ? (copia ? <><Copy size={12} /> {copia}</> : t('build_editor.btn_no_copy'))
+                                            : link ? <><Link2 size={12} /> {link.replace(/^(https?:\/\/|mailto:|tel:)/i, '')}</> : t('build_editor.btn_no_link')}
                                     </span>
                                 </button>
                             )

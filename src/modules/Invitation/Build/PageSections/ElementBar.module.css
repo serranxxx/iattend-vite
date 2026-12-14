@@ -991,3 +991,10 @@
     font-size: 10px;
     font-weight: 700;
 }
+
+/* Segmentado Abrir link · Copiar texto del botón (PDF). */
+.botonAccion {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}

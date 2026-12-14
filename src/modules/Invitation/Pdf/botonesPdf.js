@@ -2,7 +2,7 @@
   Botones con link sobre una invitación en PDF (herramienta "Botones" del
   riel, solo en modo PDF). Son elementos sueltos más de `decorations.pdf`
   (como los stickers), con `kind: 'boton'`:
-    { kind: 'boton', text, url, bg, color, stroke, strokeWidth, variant, w, rot, opacity }
+    { kind: 'boton', text, url, bg, color, stroke, strokeWidth, variant, w, rot, opacity, accion?, copiar? }
   `bg` fondo · `color` texto · `stroke` / `strokeWidth` borde · `variant` el
   estilo. Cada botón lleva lo suyo. El estilo `transparente` es una zona
   invisible con link, sin texto (para tocar algo que ya viene dibujado en el
@@ -10,10 +10,18 @@
   se ve punteada y el invitado no la ve. Los links que ya trae el PDF llegan
   así al subirlo (`zonasDeLinks`). La pieza y la página del invitado los
   pinta iattend-events (SectionLayer.tsx); el invitado los toca y abre su link.
+  Botón **para copiar** (`accion: 'copiar'`): al tocarlo no navega, copia
+  `copiar` (una CLABE, un código, una dirección…) al portapapeles y avisa
+  "Copiado". Lleva cualquiera de los estilos de arriba; sin `accion` = link.
   Gemela: iattend-events/src/helpers/botonesPdf.ts.
 */
 
 export const ESTILOS_BOTON = ['pildora', 'redondeado', 'recto', 'relieve', 'vidrio', 'transparente']
+
+export const esCopiar = (it) => it?.kind === 'boton' && it?.accion === 'copiar'
+
+// Lo que hace falta para que el botón sirva: el link o, si copia, el texto.
+export const destinoBoton = (it) => (esCopiar(it) ? ((it.copiar ?? '').trim() || null) : linkDeBoton(it?.url))
 
 export const esTransparente = (it) => it?.kind === 'boton' && it?.variant === 'transparente'
 
@@ -54,9 +62,12 @@ export const tintaPara = (fondo) => ((luminancia(fondo) ?? 0) > 0.45 ? '#1B1B1F'
 
 // Botón nuevo con los colores de la invitación (el de los botones de
 // confirmar, `generals.colors.actions`).
-export const botonNuevo = (invitation, { estilo = 'pildora', text = 'Ver más' } = {}) => {
+export const botonNuevo = (invitation, { estilo = 'pildora', text = 'Ver más', copiar = false } = {}) => {
     const c = invitation?.generals?.colors ?? {}
     const bg = c.actions || c.accent || '#1B1B1F'
+    if (copiar) {
+        return { kind: 'boton', text, url: '', accion: 'copiar', copiar: '', variant: estilo, bg, color: tintaPara(bg), stroke: null, strokeWidth: 0, w: 46, rot: 0, opacity: 1 }
+    }
     if (estilo === 'transparente') {
         return { kind: 'boton', text: '', url: '', variant: 'transparente', bg, color: tintaPara(bg), stroke: null, strokeWidth: 0, w: 40, ar: AR_TRANSPARENTE, rot: 0, opacity: 1 }
     }
@@ -114,7 +125,7 @@ export const zonasDeLinks = (ficha, invitation, existentes = []) => {
     const base = botonNuevo(invitation, { estilo: 'transparente' })
     const sello = Date.now().toString(36)
     const botones = existentes.filter(esBoton)
-    const linksPuestos = new Set(botones.map((it) => linkDeBoton(it.url)).filter(Boolean))
+    const linksPuestos = new Set(botones.filter((it) => !esCopiar(it)).map((it) => linkDeBoton(it.url)).filter(Boolean))
     return links
         .filter((z) => altoPagina[z.pagina] && linkDeBoton(z.url))
         .map((z, i) => {

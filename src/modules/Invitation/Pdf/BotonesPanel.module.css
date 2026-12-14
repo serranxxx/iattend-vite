@@ -246,3 +246,10 @@
 @media (prefers-reduced-motion: reduce) {
     .gira { animation: none; }
 }
+
+/* Muestra del botón para copiar: ícono + texto. */
+.muestra[data-estilo='copiar'] {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
