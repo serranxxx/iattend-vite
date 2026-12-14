@@ -95,7 +95,7 @@ const errorDe = (e) => e?.response?.data?.code
 
 export const PopsAppMisPops = ({
     pops = [], clientes = [], cargando = false, confirmados = {}, plan = {}, aviso = null, esCliente = false,
-    sinGratis = false, onEnviarPop, onEnviarACliente, onAbrir, onPasarPlus, onTabla, movil = false,
+    sinGratis = false, onEnviarPop, onEnviarACliente, onEnviarPropio, onAbrir, onPasarPlus, onTabla, movil = false,
 }) => {
     const free = !plan.plus
     const { t, i18n } = useTranslation()
@@ -152,7 +152,7 @@ export const PopsAppMisPops = ({
     }
 
     // `propio`: los de Mis Pops (no los de Clientes), que también se pueden
-    // mandar a un cliente desde el ⋯ (mismo PlannerSendDrawer que "Enviar").
+    // mandar a un cliente desde el ⋯ (la ventana de correo de Make a Pop).
     const filas = visiblesPops.map((item, i) => ({ ...filaDe(item, i), propio: true }))
     const porGrupo = (g) => filas.filter(f => f.grupo === g)
     const porFecha = (a, b) => (a.dias ?? Infinity) - (b.dias ?? Infinity)
@@ -259,8 +259,8 @@ export const PopsAppMisPops = ({
                     <span className={s.menuPlusFrase}>{t('pops_plus_app.duplicate_text')}</span>
                 </button>
             )}
-            {f.propio && !f.archivado && onEnviarACliente && (
-                <button type='button' role='menuitem' className={s.menuItem} onClick={() => { setMenu(null); onEnviarACliente(f.item) }}>
+            {f.propio && !f.archivado && onEnviarPropio && (
+                <button type='button' role='menuitem' className={s.menuItem} onClick={() => { setMenu(null); onEnviarPropio(f.item) }}>
                     <Send size={16} />
                     <span className={s.menuTexto}>{t('pops_app_mis.send_to_client')}</span>
                 </button>

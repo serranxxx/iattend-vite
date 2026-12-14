@@ -66,7 +66,7 @@ export const LogoPops = ({ plus, tam = 30 }) => (
 export const PopsApp = ({
     user, greeting, pagina, onPagina, pops = [], clientes = [], cargando = false, esCliente,
     puedeCambiarEspacio, resumenEspacios, onCambiarEspacio, botonRef,
-    puedeCrear, popsGratis = null, onEnviarACliente, onAbrir, onConoce, onLogout, pie, movil = false,
+    puedeCrear, popsGratis = null, onEnviarACliente, onAbrir, onConoce, onLogout, onRecargar, pie, movil = false,
 }) => {
     const { t, i18n } = useTranslation()
     const navigate = useNavigate()
@@ -145,6 +145,9 @@ export const PopsApp = ({
     // Make a Pop (handoff "Nuevo Pop"): abre su menú Para mí / Enviar. Con 3 de
     // 3 Pops activos (Free), el aviso de límite en lugar del menú.
     const [crearAbierto, setCrearAbierto] = useState(false) // false · 'menu' · 'mail'
+    // Pop propio que se manda a un cliente (Mis Pops › ⋯ › Enviar a un cliente):
+    // la misma ventana de correo de Make a Pop, con el Pop que ya existe.
+    const [popAEnviar, setPopAEnviar] = useState(null)
     const makePopRef = useRef(null)
     // Cada Pop gasta uno de los Pops gratis que Admin le asignó (planner_benefits
     // .free_flash_events, de GET /api/planner/beneficios); sin ninguno, todo lo
@@ -549,6 +552,7 @@ export const PopsApp = ({
                         onCrear={crear}
                         onEnviarPop={enviarPop}
                         onEnviarACliente={onEnviarACliente}
+                        onEnviarPropio={onEnviarACliente ? (item) => setPopAEnviar(item) : undefined}
                         onAbrir={onAbrir}
                         onPasarPlus={pasarPlus}
                         onTabla={abrirTabla}
@@ -572,6 +576,15 @@ export const PopsApp = ({
                 movil={movil}
                 plus={plan.plus}
                 onSoloPlus={() => message.info(t('pop_flow.plus_only'))}
+            />
+            <MakeAPop
+                abierto={Boolean(popAEnviar)}
+                pasoInicial='mail'
+                popExistente={popAEnviar?._pop ?? null}
+                onCerrar={() => setPopAEnviar(null)}
+                onEnviado={onRecargar}
+                movil={movil}
+                plus
             />
             <PlannerFeedback variante='oculta' abierto={sugerencias} onCerrar={() => setSugerencias(false)} />
             {/* Escritorio: modal en columnas (1c); celular: hoja en lista (D2). */}
