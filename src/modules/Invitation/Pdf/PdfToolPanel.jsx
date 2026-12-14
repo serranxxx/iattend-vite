@@ -11,12 +11,17 @@
   - En modo PDF, "Volver al diseño de I attend".
   Lo demás del riel (Diseño, texturas, pase…) sigue igual. El cambio llega a
   los invitados hasta publicar. Ver docs/invitacion-pdf.md.
+
+  `destino`: el mismo panel para otra pieza (un side event / Pop, ver
+  SideEvents/Workspace/pdfSideEvent.js): { enPdf, pdf, usar(ficha),
+  mejorado(anterior, nueva), volver(), enUso(carpeta) → Promise<bool>,
+  pieza ('tu side event'), listo }. Sin Lia ni links del PDF.
 */
 
 import { useEffect, useState } from 'react'
 import { Modal, message } from 'antd'
 import { ArrowLeftRight, Check, FileUp, Loader2, Sparkles, Trash2 } from 'lucide-react'
-import { MB, getStorageQuota } from '../../../helpers/services/storageQuota'
+import { MB, getStorageQuota, quotaTargetOfFolder } from '../../../helpers/services/storageQuota'
 import { esPdf } from './pdfInvitacion'
 import { agregarZonasDeLinks, avisoLinks, useSubirPdf, usarFichaPdf } from './useSubirPdf'
 import { completarLinks, esConversionVieja } from './convertirPdf'
@@ -27,10 +32,15 @@ import styles from './PdfToolPanel.module.css'
 
 const mb = (bytes) => (bytes / MB).toFixed(1)
 
-export const PdfToolPanel = ({ invitation, invitationID, setInvitation, setSaved, activeLang, onOpenTool }) => {
-    const { cargar, elegir, mejorar, input, progreso, textoProgreso } = useSubirPdf({ invitationID, setInvitation, setSaved })
-    const enPdf = esPdf(invitation)
-    const carpetaActual = enPdf ? carpetaDePdf(invitation?.pdf) : null
+export const PdfToolPanel = ({ invitation, invitationID, setInvitation, setSaved, activeLang, onOpenTool, destino = null }) => {
+    const { cargar, elegir, mejorar, input, progreso, textoProgreso } = useSubirPdf({
+        invitationID, setInvitation, setSaved,
+        ...(destino ? { alUsar: destino.usar, alMejorar: destino.mejorado, lia: false, listo: destino.listo ?? '' } : {}),
+    })
+    const enPdf = destino ? Boolean(destino.enPdf) : esPdf(invitation)
+    const pdfActual = destino ? destino.pdf : invitation?.pdf
+    const pieza = destino?.pieza ?? 'tu invitación'
+    const carpetaActual = enPdf ? carpetaDePdf(pdfActual) : null
 
     const [pdfs, setPdfs] = useState(null)
     const [quota, setQuota] = useState(null)
@@ -40,7 +50,7 @@ export const PdfToolPanel = ({ invitation, invitationID, setInvitation, setSaved
     const cargarLista = () => {
         if (!invitationID) return
         listarPdfs(invitationID).then(setPdfs).catch(() => setPdfs([]))
-        getStorageQuota(invitationID).then(setQuota).catch(() => {})
+        getStorageQuota(quotaTargetOfFolder(invitationID) ?? invitationID).then(setQuota).catch(() => {})
     }
     useEffect(() => {
         cargarLista()
@@ -54,6 +64,11 @@ export const PdfToolPanel = ({ invitation, invitationID, setInvitation, setSaved
     // después y llegan sus zonas.
     const usar = async (item) => {
         if (activeLang) { message.info('Cambia al idioma original para usar un PDF.'); return }
+        if (destino) {
+            destino.usar(item.ficha)
+            if (esConversionVieja(item.ficha)) mejorar(item.ficha)
+            return
+        }
         usarFichaPdf(setInvitation, setSaved, item.ficha)
         if (esConversionVieja(item.ficha)) mejorar(item.ficha)
         if (Array.isArray(item.ficha.links)) {
@@ -71,10 +86,14 @@ export const PdfToolPanel = ({ invitation, invitationID, setInvitation, setSaved
     const borrar = async (item, e) => {
         e.stopPropagation()
         if (item.carpeta === carpetaActual) {
-            message.info('Es el PDF de tu invitación. Elige o sube otro (o vuelve al diseño de I attend) antes de borrarlo.')
+            message.info(`Es el PDF de ${pieza}. Elige o sube otro (o vuelve al diseño de I attend) antes de borrarlo.`)
             return
         }
-        if (await enUsoPublicado(invitationID, item.carpeta)) {
+        if (destino && (await destino.enUso?.(item.carpeta))) {
+            message.info('Este PDF se usa en otro evento. Cámbialo ahí antes de borrarlo.')
+            return
+        }
+        if (!destino && (await enUsoPublicado(invitationID, item.carpeta))) {
             message.info('Tus invitados ven este PDF. Publica con otro antes de borrarlo.')
             return
         }
@@ -102,7 +121,8 @@ export const PdfToolPanel = ({ invitation, invitationID, setInvitation, setSaved
     const ampliar = () => {
         onOpenTool?.('uploads')
         // Subidos abre su compra de espacio con este aviso.
-        setTimeout(() => window.dispatchEvent(new CustomEvent('iattend-storage-full', { detail: { invitationID } })), 350)
+        const target = quotaTargetOfFolder(invitationID)
+        setTimeout(() => window.dispatchEvent(new CustomEvent('iattend-storage-full', { detail: { invitationID: target?.id ?? invitationID } })), 350)
     }
 
     const used = quota?.used ?? (pdfs ?? []).reduce((s, x) => s + x.bytes, 0)
@@ -117,14 +137,14 @@ export const PdfToolPanel = ({ invitation, invitationID, setInvitation, setSaved
             <div className={styles.beta}>
                 <span className={styles.betaBadge}><Sparkles size={11} strokeWidth={2.4} /> Nuevo · En pruebas</span>
                 <p>
-                    Las invitaciones en PDF son nuevas y todavía las estamos probando. Si algo no se ve bien, avísanos desde el botón de soporte.
+                    {destino ? 'Los eventos en PDF son nuevos y todavía los estamos probando.' : 'Las invitaciones en PDF son nuevas y todavía las estamos probando.'} Si algo no se ve bien, avísanos desde el botón de soporte.
                 </p>
             </div>
 
             {/* PDF del editor de una conversión vieja (1440 px): borroso en
                 pantallas grandes. Se vuelve a preparar desde su original. */}
-            {enPdf && esConversionVieja(invitation?.pdf) && !progreso && (
-                <button type="button" className={styles.mejorar} disabled={bloqueado} onClick={() => mejorar(invitation.pdf)}>
+            {enPdf && esConversionVieja(pdfActual) && !progreso && (
+                <button type="button" className={styles.mejorar} disabled={bloqueado} onClick={() => mejorar(pdfActual)}>
                     <span className={styles.dropIcon}><Sparkles size={16} /></span>
                     <span className={styles.dropText}>
                         <strong>Mejorar la calidad de tu PDF</strong>
@@ -135,7 +155,9 @@ export const PdfToolPanel = ({ invitation, invitationID, setInvitation, setSaved
 
             {!enPdf && (
                 <p className={styles.texto}>
-                    Sube tu invitación ya diseñada en PDF: tus invitados la ven completa, con los botones de I attend encima.
+                    {destino
+                        ? 'Sube tu evento ya diseñado en PDF: tus invitados lo ven completo, con los botones de I attend encima.'
+                        : 'Sube tu invitación ya diseñada en PDF: tus invitados la ven completa, con los botones de I attend encima.'}
                 </p>
             )}
 
@@ -181,7 +203,7 @@ export const PdfToolPanel = ({ invitation, invitationID, setInvitation, setSaved
                                 className={styles.tarjeta}
                                 data-en-uso={enUso || undefined}
                                 data-borrando={borrando === item.carpeta || undefined}
-                                title={enUso ? 'Es el PDF de tu invitación' : 'Usar este PDF'}
+                                title={enUso ? `Es el PDF de ${pieza}` : 'Usar este PDF'}
                                 onClick={() => !enUso && usar(item)}
                                 onKeyDown={(e) => { if (e.key === 'Enter' && !enUso) usar(item) }}
                             >
@@ -214,7 +236,7 @@ export const PdfToolPanel = ({ invitation, invitationID, setInvitation, setSaved
             </div>
 
             {enPdf && (
-                <button type="button" className={styles.volver} onClick={() => confirmarVolverADiseno(setInvitation, setSaved)}>
+                <button type="button" className={styles.volver} onClick={() => (destino ? destino.volver() : confirmarVolverADiseno(setInvitation, setSaved))}>
                     <ArrowLeftRight size={14} /> Volver al diseño de I attend
                 </button>
             )}

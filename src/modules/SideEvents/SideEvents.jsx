@@ -86,6 +86,7 @@ import { createPortal } from 'react-dom'
 import { componerPortada, firmaPortada, portadaConDiseno } from './componerPortada'
 import { VistaLinkWhatsApp } from './VistaLinkWhatsApp'
 import { EditorMovil } from './Movil/EditorMovil'
+import { esSidePdf, imagenDelLinkPdf } from './Workspace/pdfSideEvent'
 import { InvitadosMovil } from './Movil/InvitadosMovil'
 import { codigoSide, urlSide } from '../../helpers/invitation/sideEventLink'
 import { puedeGestionarPop } from '../../helpers/invitation/popEvents'
@@ -2359,9 +2360,13 @@ export const SideEvents = ({ invitado = false }) => {
         if (popDemo) return true
         if (!current?.id) return false;
 
-        const link = conImagen
-            ? await imagenDelLink(current.body ?? {}, { silencioso })
-            : { url: current.url_image, linkFirma: undefined }
+        // En PDF la imagen del link es la propia o la primera página
+        // (Workspace/pdfSideEvent.js), también en el autoguardado.
+        const link = esSidePdf(current.body)
+            ? { url: imagenDelLinkPdf(current.body) || current.url_image, linkFirma: undefined }
+            : conImagen
+                ? await imagenDelLink(current.body ?? {}, { silencioso })
+                : { url: current.url_image, linkFirma: undefined }
         const body = {
             ...current.body,
             // En línea no hay dirección de la cual sacar la zona: la elige el
