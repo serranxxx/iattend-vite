@@ -5,7 +5,7 @@ import { AlertTriangle, ArrowLeft, CalendarHeart, Check, ChevronRight, ChevronUp
 import axios from 'axios'
 import { supabase } from '../../../lib/supabase'
 import { supabaseAuthHeaders } from '../../../lib/authHeaders'
-import { PHONE_CODE_OPTIONS, buildPhoneNumberSafe } from '../../../helpers/assets/phoneCodes'
+import { PROPS_SELECT_LADA, buildPhoneNumberSafe } from '../../../helpers/assets/phoneCodes'
 import {
     FORMATOS, MAX_FILAS, MULTIPLES, LADA_POR_OMISION,
     leerArchivo, leerTexto, leerHoja, hojasConDatos, resumenParaIA, aplicarMapeo,
@@ -573,7 +573,7 @@ export const ImportarInvitados = ({ invitationId, sideEventId, esPop = false, ar
                 <td data-etiqueta={tt('f_phone_number')}>
                     {ed ? (
                         <span className={s.telefonoEditar}>
-                            <Select className={s.lada} value={f.phone_code ?? undefined} placeholder={tt('lada')} options={PHONE_CODE_OPTIONS} popupMatchSelectWidth={false} onChange={(v) => editar(f.key, { phone_code: v })} />
+                            <Select className={s.lada} value={f.phone_code ?? undefined} placeholder={tt('lada')} {...PROPS_SELECT_LADA} popupMatchSelectWidth={false} onChange={(v) => editar(f.key, { phone_code: v })} />
                             <Input className={s.campo} value={f.phone_number} placeholder={tt('ten_digits')} maxLength={10} inputMode="numeric" onChange={(e) => editar(f.key, { phone_number: e.target.value.replace(/\D/g, '').slice(0, 10) })} />
                         </span>
                     ) : (

@@ -5,7 +5,7 @@ import { StickerFlotante } from '../Board/PopsSection'
 import { useTranslation } from 'react-i18next'
 import { ArrowRight, Check, ChevronDown, CreditCard, Gift, Mail, PartyPopper, X, Zap } from 'lucide-react'
 import { checkUrlDisponible } from '../../modules/Sales/salesApi'
-import { PHONE_CODES } from '../../helpers/assets/phoneCodes'
+import { PHONE_CODE_OPTIONS } from '../../helpers/assets/phoneCodes'
 import { formatMXN, planTerms, termCaption, usePlans } from '../../hooks/usePlans'
 import {
     Screen, ScreenHeader, StickyFooter, PrimaryButton, Field, TextInput, Hint, Segmented, Steps, Card,
@@ -454,7 +454,7 @@ const PlannerEventFlow = ({ modo, onBackToStart, onClose, onCreated }) => {
                                     onChange={(e) => setLada(e.target.value)}
                                     aria-label={t('planner_event.country_code')}
                                 >
-                                    {PHONE_CODES.map(c => <option key={c.iso} value={c.code}>{c.flag} {c.code}</option>)}
+                                    {PHONE_CODE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                                 </select>
                                 <ChevronDown size={16} className={salesStyles.selectChevron} aria-hidden='true' />
                             </div>
