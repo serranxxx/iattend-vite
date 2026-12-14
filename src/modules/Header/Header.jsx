@@ -17,7 +17,7 @@ import { WhatsappMessages } from '../GuestManagement/WhatsappMessages/WhatsappMe
 import { useTranslation } from 'react-i18next';
 import { CreditController } from "../../components/Payment/CreditController/CreditController"
 import { useDashboardRealtime } from "../../context/DashboardRealtimeContext";
-import { PHONE_CODE_OPTIONS } from "../../helpers/assets/phoneCodes";
+import { PROPS_SELECT_LADA } from "../../helpers/assets/phoneCodes";
 import { PassesPill } from "./PassesPill";
 import { SupportTicketModal } from "./SupportTicketModal";
 import { advisorWhatsappUrl } from "../../helpers/contact";
@@ -985,7 +985,7 @@ export const HeaderDashboard = ({ saved, mode, onSaveChanges, session, onWriteCh
                                                     <Select
                                                         value={phoneCode}
                                                         onChange={setPhoneCode}
-                                                        options={PHONE_CODE_OPTIONS}
+                                                        {...PROPS_SELECT_LADA}
                                                         style={{ width: 110 }}
                                                     />
                                                     <Input

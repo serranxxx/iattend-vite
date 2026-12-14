@@ -97,7 +97,7 @@ export const PlannerLayout = ({
     greeting, user, invitations, beneficios, esDeCliente, renderInvitationCard,
     view, onViewChange, dashboard, setFilterSlot, loading,
     onComprar, onComprarPop, onGratis, onGratisPop, onEventoPersonal, onTour, onLogout, onAbrir, onCompartir,
-    onPopParaCliente, onEnviarACliente,
+    onPopParaCliente, onEnviarACliente, onRecargar,
 }) => {
     const { t, i18n } = useTranslation()
     const navigate = useNavigate()
@@ -627,6 +627,7 @@ export const PlannerLayout = ({
                     onCrear={crearPop}
                     onEnviarPop={onPopParaCliente ?? comprarPop}
                     onEnviarACliente={onEnviarACliente}
+                    onRecargar={onRecargar}
                     onAbrir={onAbrir}
                     onConoce={() => setConocePops(true)}
                     onLogout={onLogout}

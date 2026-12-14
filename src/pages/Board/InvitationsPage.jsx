@@ -429,6 +429,7 @@ export const InvitationsPage = () => {
                 onComprarPop={isPlanner ? () => setAltaEvento('pop-compra') : undefined}
                 onPopParaCliente={isPlanner ? () => setAltaEvento('pop-cliente') : undefined}
                 onEnviarACliente={isPlanner ? setPorEnviar : undefined}
+                onRecargar={getNewInvitations}
                 onEventoPersonal={() => navigate('/checkout')}
                 onTour={() => setOnboardingOpen(true)}
                 // Desde Pops, de vuelta al login de Pops.

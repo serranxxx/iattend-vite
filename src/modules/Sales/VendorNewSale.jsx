@@ -13,7 +13,7 @@ import {
 } from './salesApi'
 import { installmentLinks } from './paymentUtils'
 import { formatMXN, usePlans } from '../../hooks/usePlans'
-import { PHONE_CODES } from '../../helpers/assets/phoneCodes'
+import { PHONE_CODE_OPTIONS } from '../../helpers/assets/phoneCodes'
 import {
     Screen, ScreenHeader, StickyFooter, PrimaryButton, Field, TextInput, Hint, Segmented, ChipGroup, Steps, Card, CopyRow,
 } from './SalesUi'
@@ -526,7 +526,7 @@ export const VendorNewSale = ({ onCancel, onCreated, onSent, modo: modoInicial =
                                     onChange={(e) => setLada(e.target.value)}
                                     aria-label={t('sales.new_sale.country_code')}
                                 >
-                                    {PHONE_CODES.map(c => <option key={c.iso} value={c.code}>{c.flag} {c.code}</option>)}
+                                    {PHONE_CODE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                                 </select>
                                 <ChevronDown size={16} className={styles.selectChevron} aria-hidden="true" />
                             </div>

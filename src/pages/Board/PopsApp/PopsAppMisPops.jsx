@@ -24,13 +24,14 @@ import s from './PopsAppMisPops.module.css'
   · Sin Pops (1b, variante clara): tarjeta con cuadrícula de puntos, el
     contorno punteado "tu primer Pop va aquí", notas a mano, atajos y
     "Make a Pop".
-  · Con Pops: filtros Activos · Borradores · Archivo, fila de estadísticas y
+  · Con Pops: filtros Próximos · Archivo, fila de estadísticas y
     tabla POP · FECHA · ESTADO · CONFIRMADOS · NO VAN · VISTAS · RESPUESTA con
     "Abrir" y el menú ⋯ (Duplicar — Pops+, todavía no existe —, Archivar /
     Desarchivar; los Pops no se borran desde aquí; uno abierto a la vez).
       archivo  = archivado (side_events.archived_at) o su fecha ya pasó.
-      borrador = sin invitados.
-      activo   = lo demás (con invitados y hoy o después, o sin fecha).
+      próximos = lo demás, activos y borradores juntos (hoy o después, o sin
+                 fecha); el borrador (sin invitados) solo cambia su ESTADO.
+                 Desde dic 2026 ya no hay filtro Borradores aparte.
     Archivar va por el backend (router/sideEventArchivo.js) y se
     reflejan aquí mismo (el padre no recarga la lista).
   · Clientes (debajo, no para cuentas de cliente): con Pops+ la tabla de
@@ -58,7 +59,7 @@ import s from './PopsAppMisPops.module.css'
 */
 
 const API = import.meta.env.VITE_API_URL
-const FILTROS = ['activos', 'borradores', 'archivo']
+const FILTROS = ['activos', 'archivo']
 const PALETA = ['#FFB3C9', '#9FD8F5', '#FFE14D', '#C8F560', '#FF4D3D', '#2EBE88']
 const ATAJOS = [
     { e: '🍝', k: 'quick_dinner', rot: -2 },
@@ -94,7 +95,7 @@ const errorDe = (e) => e?.response?.data?.code
 
 export const PopsAppMisPops = ({
     pops = [], clientes = [], cargando = false, confirmados = {}, plan = {}, aviso = null, esCliente = false,
-    sinGratis = false, onEnviarPop, onEnviarACliente, onAbrir, onPasarPlus, onTabla, movil = false,
+    sinGratis = false, onEnviarPop, onEnviarACliente, onEnviarPropio, onAbrir, onPasarPlus, onTabla, movil = false,
 }) => {
     const free = !plan.plus
     const { t, i18n } = useTranslation()
@@ -142,7 +143,7 @@ export const PopsAppMisPops = ({
         const nombre = (item.name || pop.name || '').trim() || t('pops_app_mis.untitled')
         return {
             item, id, dias, archivado, estado, total, si, no, nombre,
-            grupo: estado === 'archivado' || estado === 'pasado' ? 'archivo' : estado === 'borrador' ? 'borradores' : 'activos',
+            grupo: estado === 'archivado' || estado === 'pasado' ? 'archivo' : 'activos',
             emoji: emojiDePop(pop),
             portada: portadaDePop(pop),
             color: colorDePop(pop) || PALETA[i % PALETA.length],
@@ -150,14 +151,16 @@ export const PopsAppMisPops = ({
         }
     }
 
-    const filas = visiblesPops.map(filaDe)
+    // `propio`: los de Mis Pops (no los de Clientes), que también se pueden
+    // mandar a un cliente desde el ⋯ (la ventana de correo de Make a Pop).
+    const filas = visiblesPops.map((item, i) => ({ ...filaDe(item, i), propio: true }))
     const porGrupo = (g) => filas.filter(f => f.grupo === g)
     const porFecha = (a, b) => (a.dias ?? Infinity) - (b.dias ?? Infinity)
     const mostradas = porGrupo(filtro).sort(porFecha)
 
     // Clientes (Pops+): la misma lista que Mis Pops, con los Pops que gestiona
     // para sus clientes (y el cliente de cada uno debajo del nombre). El
-    // filtro Activos / Borradores / Archivo es solo de Mis Pops: Clientes los
+    // filtro Próximos / Archivo es solo de Mis Pops: Clientes los
     // enseña todos, también los que ya pasaron (próximos primero, luego los
     // pasados del más reciente al más viejo y al final los archivados).
     const nombreCliente = (item) => {
@@ -179,7 +182,7 @@ export const PopsAppMisPops = ({
     const activas = porGrupo('activos')
     const proximo = activas.filter(f => f.dias !== null).sort((a, b) => a.dias - b.dias)[0]
     const sinResponder = activas.reduce((sum, f) => sum + Math.max(0, (f.total ?? 0) - f.si - f.no), 0)
-    const nBorradores = porGrupo('borradores').length
+    const nBorradores = activas.filter(f => f.estado === 'borrador').length
     const stats = [
         proximo
             ? {
@@ -254,6 +257,12 @@ export const PopsAppMisPops = ({
                         <Copy size={16} /><span className={s.menuTexto}>{t('pops_plus_app.duplicate')}</span><InsigniaPlus />
                     </span>
                     <span className={s.menuPlusFrase}>{t('pops_plus_app.duplicate_text')}</span>
+                </button>
+            )}
+            {f.propio && !f.archivado && onEnviarPropio && (
+                <button type='button' role='menuitem' className={s.menuItem} onClick={() => { setMenu(null); onEnviarPropio(f.item) }}>
+                    <Send size={16} />
+                    <span className={s.menuTexto}>{t('pops_app_mis.send_to_client')}</span>
                 </button>
             )}
             <button type='button' role='menuitem' className={s.menuItem} onClick={() => archivar(f)}>
