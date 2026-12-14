@@ -6,7 +6,7 @@ import { LuCheck, LuX } from 'react-icons/lu'
 import { FaPlus } from 'react-icons/fa6'
 import { handleCheckoutInvitation, handleCreateFree } from '../Payment/functions'
 import { usePlans } from '../../hooks/usePlans'
-import { PHONE_CODE_OPTIONS } from '../../helpers/assets/phoneCodes'
+import { PROPS_SELECT_LADA } from '../../helpers/assets/phoneCodes'
 import { ChevronsLeft, ChevronsRight, Star } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
@@ -321,7 +321,7 @@ const Dominio = ({ load, dominios, setAvailableNext, dominio, setDominio, setCur
                             <Select
                                 value={code}
                                 onChange={setCode}
-                                options={PHONE_CODE_OPTIONS}
+                                {...PROPS_SELECT_LADA}
                                 variant='borderless'
                                 popupMatchSelectWidth={false}
                                 style={{ width: 88 }}

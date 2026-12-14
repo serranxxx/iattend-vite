@@ -5,7 +5,7 @@ import { Check, ChevronDown, Minus, Pencil, Plus, Sparkles, Trash2, X } from 'lu
 import s from './GuestsCRUD.module.css'
 import { supabase } from '../../lib/supabase'
 import { generateSimpleId } from '../../helpers/assets/functions'
-import { PHONE_CODE_OPTIONS, splitPhoneNumber, buildPhoneNumberSafe } from '../../helpers/assets/phoneCodes'
+import { PROPS_SELECT_LADA, splitPhoneNumber, buildPhoneNumberSafe, largoDeNumero } from '../../helpers/assets/phoneCodes'
 import { CalculateTier } from './CalculateTier/CalculateTier'
 
 /*
@@ -55,7 +55,9 @@ const HEREDABLES = ['tag', 'side', 'type']
 const efectivo = (c, host, k) => (c?.[k] !== undefined ? c[k] : host?.[k] ?? null)
 const heredaTodo = { tag: undefined, side: undefined, type: undefined }
 // Teléfono a medias (se valida cuando se escribió algo).
-const telefonoIncompleto = (p) => (p?.phone_number?.length ?? 0) > 0 && p.phone_number.length < 10
+// México y +1: 10 dígitos; otras ladas, su largo (largoDeNumero). Un acompañante
+// sin lada propia (vista corta) usa la de México.
+const telefonoIncompleto = (p) => (p?.phone_number?.length ?? 0) > 0 && p.phone_number.length < largoDeNumero(p.phone_code).min
 
 export const GuestsCRUD = ({
     rowData,
@@ -607,7 +609,7 @@ export const GuestsCRUD = ({
                     data-error={mal || undefined}
                     placeholder={t('guests.crud_phone_short')}
                     value={data.phone_number}
-                    onChange={(e) => onChange('phone_number', e.target.value.replace(/\D/g, '').slice(0, 10))}
+                    onChange={(e) => onChange('phone_number', e.target.value.replace(/\D/g, '').slice(0, largoDeNumero(data.phone_code).max))}
                 />
             )
         }
@@ -619,7 +621,7 @@ export const GuestsCRUD = ({
                     popupMatchSelectWidth={false}
                     value={data.phone_code}
                     onChange={(value) => onChange('phone_code', value)}
-                    options={PHONE_CODE_OPTIONS}
+                    {...PROPS_SELECT_LADA}
                     suffixIcon={<ChevronDown size={14} />}
                 />
                 <input
@@ -627,7 +629,7 @@ export const GuestsCRUD = ({
                     inputMode="numeric"
                     placeholder={t('guests.crud_phone_whatsapp')}
                     value={data.phone_number}
-                    onChange={(e) => onChange('phone_number', e.target.value.replace(/\D/g, '').slice(0, 10))}
+                    onChange={(e) => onChange('phone_number', e.target.value.replace(/\D/g, '').slice(0, largoDeNumero(data.phone_code).max))}
                 />
             </div>
         )
