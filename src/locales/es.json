@@ -3735,6 +3735,7 @@
     "up_buy_desc_pop": "Pasa de {{from}} MB a {{to}} MB para fotos, videos y PNG por {{cost}} créditos de tu Pop.",
     "up_confirm_desc_pop": "Se descontarán {{cost}} créditos de tu Pop y tu espacio pasará de {{from}} MB a {{to}} MB.",
     "up_no_credits_pop": "Tu Pop no tiene suficientes créditos",
+    "up_more_space": "Ampliar espacio",
     "up_upgraded": "Listo: ahora tienes {{mb}} MB",
     "up_no_credits": "No tienes suficientes créditos de i attend",
     "up_upgrade_error": "No se pudo ampliar el espacio",

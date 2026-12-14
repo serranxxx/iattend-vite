@@ -3735,6 +3735,7 @@
     "up_buy_desc_pop": "Go from {{from}} MB to {{to}} MB for photos, videos and PNGs for {{cost}} of your Pop's credits.",
     "up_confirm_desc_pop": "{{cost}} of your Pop's credits will be deducted and your space will go from {{from}} MB to {{to}} MB.",
     "up_no_credits_pop": "Your Pop doesn't have enough credits",
+    "up_more_space": "Get more space",
     "up_upgraded": "Done: you now have {{mb}} MB",
     "up_no_credits": "You don't have enough i attend credits",
     "up_upgrade_error": "Couldn't upgrade your space",
