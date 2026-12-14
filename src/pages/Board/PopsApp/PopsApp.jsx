@@ -1,7 +1,7 @@
 import { startTransition, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Dropdown, Tooltip, message } from 'antd'
-import { ChevronDown, ChevronRight, CircleHelp, CircleUserRound, House, LayoutList, LogOut, Moon, Plus, Shield, Sparkles, Sun, UserRound } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, ChevronRight, CircleHelp, CircleUserRound, House, LayoutList, LogOut, Moon, Plus, Shield, Sparkles, Sun, UserRound } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import dayjs from 'dayjs'
 import { useConfirmados } from '../popsDatos'
@@ -18,7 +18,7 @@ import { crearPopGratis } from '../../PlannerEvent/plannerEventApi'
 import { leerBorrador } from '../../../modules/SideEvents/PopInvitado/borradorPop'
 import { tomarAccionPendiente } from '../../../helpers/invitation/espacios'
 import { PLUS_PARA_TODOS, ponerVistaPlan, useVistaPlanAdmin, VISTAS_PLAN } from './vistaPlanAdmin'
-import { MenuEspacios } from '../EspacioSelector'
+import { BotonCambiar, MenuEspacios } from '../EspacioSelector'
 import { PlannerFeedback } from '../PlannerFeedback'
 import { ChipPlan, CintaPlus } from './PopsPlus/PopsPlus'
 import { TablaCompleta, TablaHojaMovil, TablaPlusModal } from './PopsPlus/TablasPlus'
@@ -278,23 +278,14 @@ export const PopsApp = ({
         return undefined
     }, [pastilla.w, pastilla.lista])
 
-    const espacios = {
-        items: ['weddings', 'pops'].map(key => ({
-            key,
-            label: (
-                <span className={s.espacioItem}>
-                    <b>{t(key === 'pops' ? 'invitations.space_pops' : 'invitations.space_weddings')}</b>
-                    <small>{resumenEspacios?.[key]}</small>
-                </span>
-            ),
-        })),
-        onClick: ({ key }) => key !== 'pops' && onCambiarEspacio?.(key),
-    }
+    // Menú "Cambiar a" (el mismo de Weddings, con los íconos de cada espacio).
+    const [menuEspacio, setMenuEspacio] = useState(false)
+    const elegirEspacio = (e) => { setMenuEspacio(false); if (e !== 'pops') onCambiarEspacio?.(e) }
     const selector = (
-        <button type='button' ref={botonRef} className={s.selector} disabled={!puedeCambiarEspacio}>
+        <button type='button' ref={botonRef} className={s.selector} disabled={!puedeCambiarEspacio} data-abierto={menuEspacio || undefined} aria-haspopup='menu' aria-expanded={menuEspacio} aria-label={t('invitations.space_switch_title')}>
             <LogoPops plus={plan.plus && !PLUS_PARA_TODOS} />
             <span className={s.byIattend}>by I attend</span>
-            {puedeCambiarEspacio && <ChevronDown size={15} className={s.flechita} />}
+            {puedeCambiarEspacio && <BotonCambiar tono='lima' className={s.cambiarBarra} />}
         </button>
     )
 
@@ -414,7 +405,7 @@ export const PopsApp = ({
             >
                 <LogoPops plus={plan.plus && !PLUS_PARA_TODOS} tam={24} />
                 <span className={s.byIattend}>by I attend</span>
-                {puedeCambiarEspacio && <ChevronDown size={13} className={s.flechita} />}
+                {puedeCambiarEspacio && <ArrowLeftRight size={15} strokeWidth={2.2} className={s.flechita} />}
             </button>
             <div className={s.derechaMovil}>
                 {/* Free y Pops+ (sin el botón de compra); la prueba se ve en su hoja. */}
@@ -463,7 +454,17 @@ export const PopsApp = ({
             <header className={s.barra}>
                 <div className={s.izquierda}>
                     {puedeCambiarEspacio
-                        ? <Dropdown menu={espacios} trigger={['click']} placement='bottomLeft'>{selector}</Dropdown>
+                        ? (
+                            <Dropdown
+                                open={menuEspacio}
+                                onOpenChange={setMenuEspacio}
+                                trigger={['click']}
+                                placement='bottomLeft'
+                                popupRender={() => <MenuEspacios espacio='pops' resumen={resumenEspacios} onElegir={elegirEspacio} />}
+                            >
+                                {selector}
+                            </Dropdown>
+                        )
                         : selector}
                     <nav className={s.pestanas} ref={navRef} aria-label={t('invitations.space_pops')}>
                         {/* La pastilla de la activa se desliza (con un rebote) en lugar de saltar. */}

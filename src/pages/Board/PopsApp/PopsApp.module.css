@@ -49,9 +49,10 @@
     cursor: pointer;
     height: 56px;
     box-sizing: border-box;
-    padding: 0 16px 0 20px;
+    padding: 0 8px 0 20px;
     border-radius: 99px;
     border: 1.5px solid var(--pa-borde);
+    transition: border-color 0.2s ease;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -59,6 +60,17 @@
 
 .selector:disabled {
     cursor: default;
+}
+
+/* Abierto / hover: el borde navy, como los demás botones de la barra. */
+.selector:not(:disabled):hover,
+.selector[data-abierto] {
+    border-color: var(--pa-navy, #0B1F3A);
+}
+
+/* "Cambiar ⇄" lima dentro del selector (EspacioSelector → BotonCambiar). */
+.cambiarBarra {
+    margin-left: 6px;
 }
 
 .selector:focus-visible,
@@ -90,16 +102,6 @@
 .flechita {
     color: #6E6965;
     margin-left: 6px;
-}
-
-.espacioItem {
-    display: flex;
-    flex-direction: column;
-    padding: 4px 2px;
-}
-
-.espacioItem small {
-    color: var(--pa-texto2);
 }
 
 .pestanas {

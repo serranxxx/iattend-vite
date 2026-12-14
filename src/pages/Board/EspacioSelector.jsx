@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import { Drawer, Dropdown } from 'antd'
 import { useTranslation } from 'react-i18next'
-import { Check, ChevronDown } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight } from 'lucide-react'
 import { PopsLogo } from '../../components/PopsLogo/PopsLogo'
 import logoNegro from '/images/logo_negro.png'
 import styles from './EspacioSelector.module.css'
 
 /**
- * Switch de espacios Weddings / Pops (handoff "Switch de espacios", 4a · Logo
- * desplegable): el logo de la barra es un botón que abre "Cambiar de espacio"
- * con un resumen de cada uno y ✓ en el activo. En celular el mismo menú sale
- * como hoja inferior desde el logo del header.
+ * Switch de espacios Weddings / Pops (opción B del Design "Selector de
+ * espacios": tarjeta "Estás en" + Cambiar). En escritorio el logo queda arriba
+ * solo como marca y debajo va la tarjeta del espacio (su ícono, "ESTÁS EN",
+ * su nombre y el botón "Cambiar ⇄"), que abre el menú "Cambiar a": el otro
+ * espacio primero con su flecha y el actual atenuado al final. En celular el
+ * logo del header lleva ⇄ y el mismo menú sale como hoja inferior.
  *
  * espacio: 'weddings' | 'pops'. resumen: { weddings, pops } (subtítulos).
  * puedeCambiar = false (cuenta de un solo espacio): solo el logo, sin borde
@@ -69,10 +71,12 @@ const LogoEspacio = ({ espacio, movil, tema }) => {
 
 export const MenuEspacios = ({ espacio, resumen, onElegir, enHoja }) => {
     const { t } = useTranslation()
+    // El otro espacio primero (a donde se va); el actual al final, atenuado.
+    const orden = [...ESPACIOS.filter(e => e !== espacio), espacio]
     return (
         <div className={`${styles.menu} ${enHoja ? styles.menuHoja : ''}`} role='menu' aria-label={t('invitations.space_switch_title')}>
-            <span className={styles.menuTitulo}>{t('invitations.space_switch_title')}</span>
-            {ESPACIOS.map(e => {
+            <span className={styles.menuTitulo}>{t('invitations.space_switch_to')}</span>
+            {orden.map(e => {
                 const activo = e === espacio
                 return (
                     <button
@@ -81,19 +85,30 @@ export const MenuEspacios = ({ espacio, resumen, onElegir, enHoja }) => {
                         role='menuitemradio'
                         aria-checked={activo}
                         data-espacio={e}
-                        className={`${styles.fila} ${activo ? styles.filaActiva : ''}`}
+                        className={`${styles.fila} ${activo ? styles.filaActual : styles.filaDestino}`}
                         onClick={() => onElegir(e)}
                     >
                         <IconoEspacio espacio={e} />
                         <span className={styles.filaTextos}>
                             <span className={styles.nombre}>{t(`invitations.space_${e}`)}</span>
-                            {resumen?.[e] && <span className={styles.resumen}>{resumen[e]}</span>}
+                            <span className={styles.resumen}>{activo ? t('invitations.space_here') : resumen?.[e]}</span>
                         </span>
-                        {activo && <Check size={18} strokeWidth={2.4} className={styles.check} aria-hidden />}
+                        {!activo && <ArrowRight size={18} strokeWidth={2.4} className={styles.flechaIr} aria-hidden />}
                     </button>
                 )
             })}
         </div>
+    )
+}
+
+/** Píldora "Cambiar ⇄" (también la usa la barra de la app de Pops). */
+export const BotonCambiar = ({ className = '', tono }) => {
+    const { t } = useTranslation()
+    return (
+        <span className={`${styles.cambiar} ${className}`} data-tono={tono} aria-hidden>
+            <ArrowLeftRight size={14} strokeWidth={2.4} />
+            <span className={styles.cambiarTexto}>{t('invitations.space_change')}</span>
+        </span>
     )
 }
 
@@ -114,21 +129,22 @@ export const EspacioSelector = ({ espacio, puedeCambiar, resumen, onElegir, boto
         if (e !== espacio) onElegir(e)
     }
 
+    // Celular: el logo del header con ⇄ (abre la hoja).
     const boton = (
         <button
             ref={botonRef}
             type='button'
-            className={`${styles.boton} ${movil ? styles.botonMovil : ''}`}
+            className={`${styles.boton} ${styles.botonMovil}`}
             data-espacio={espacio}
             data-tema={tema}
             data-abierto={abierto || undefined}
             aria-haspopup='menu'
             aria-expanded={abierto}
             aria-label={t('invitations.space_switch_title')}
-            onClick={movil ? () => setAbierto(true) : undefined}
+            onClick={() => setAbierto(true)}
         >
-            <LogoEspacio espacio={espacio} movil={movil} tema={tema} />
-            <ChevronDown size={16} className={styles.chevron} aria-hidden />
+            <LogoEspacio espacio={espacio} movil tema={tema} />
+            <ArrowLeftRight size={16} strokeWidth={2.2} className={styles.chevron} aria-hidden />
         </button>
     )
 
@@ -151,15 +167,38 @@ export const EspacioSelector = ({ espacio, puedeCambiar, resumen, onElegir, boto
         )
     }
 
+    // Escritorio: el logo como marca y debajo la tarjeta "Estás en" + Cambiar.
     return (
-        <Dropdown
-            open={abierto}
-            onOpenChange={setAbierto}
-            trigger={['click']}
-            placement='bottomLeft'
-            popupRender={() => <MenuEspacios espacio={espacio} resumen={resumen} onElegir={elegir} />}
-        >
-            {boton}
-        </Dropdown>
+        <div className={styles.bloque}>
+            <span className={styles.marca}>
+                <LogoEspacio espacio={espacio} tema={tema} />
+            </span>
+            <Dropdown
+                open={abierto}
+                onOpenChange={setAbierto}
+                trigger={['click']}
+                placement='bottomLeft'
+                popupRender={() => <MenuEspacios espacio={espacio} resumen={resumen} onElegir={elegir} />}
+            >
+                <button
+                    ref={botonRef}
+                    type='button'
+                    className={styles.tarjeta}
+                    data-espacio={espacio}
+                    data-tema={tema}
+                    data-abierto={abierto || undefined}
+                    aria-haspopup='menu'
+                    aria-expanded={abierto}
+                    aria-label={`${t('invitations.space_you_are_in')} ${t(`invitations.space_${espacio}`)} · ${t('invitations.space_switch_title')}`}
+                >
+                    <IconoEspacio espacio={espacio} />
+                    <span className={styles.tarjetaTextos}>
+                        <span className={styles.estasEn}>{t('invitations.space_you_are_in')}</span>
+                        <span className={styles.tarjetaNombre}>{t(`invitations.space_${espacio}`)}</span>
+                    </span>
+                    <BotonCambiar />
+                </button>
+            </Dropdown>
+        </div>
     )
 }
