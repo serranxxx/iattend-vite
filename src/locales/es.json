@@ -804,6 +804,8 @@
     "reminder_daily_limit": "Solo se puede enviar un recordatorio al día por invitado",
     "bulk_send_all": "Enviar todos",
     "bulk_create": "Crear envío",
+    "bulk_select_all": "Seleccionar todos ({{count}})",
+    "bulk_clear": "Quitar selección",
     "bulk_cancel": "Cancelar",
     "bulk_mode_title": "Selecciona a los invitados que quieres invitar",
     "bulk_mode_instructions": "Los invitados sin número o con lada extranjera están deshabilitados: WhatsApp no permite enviarles automáticamente. Puedes corregir su número o marcarlos como invitados con la flecha.",

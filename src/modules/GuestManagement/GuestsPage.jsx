@@ -55,11 +55,12 @@ dayjs.extend(relativeTime)
 
 ChartJS.register(ArcElement, Legend);
 
-// ── Envío masivo oculto para la primera versión en producción ─────────────
-// Poner en true para restaurar: botón "Crear envío" (desktop y mobile), el modo
-// de selección por bloques y su checkbox. Con el flag apagado, cada bloque
-// vuelve a tener su botón de "Enviar" individual.
-const SHOW_BULK_SEND = false;
+// ── Envío masivo ──────────────────────────────────────────────────────────
+// Botón "Crear envío" (desktop y mobile), el modo de selección con
+// "Seleccionar todos" y su checkbox; el lote lo procesa el backend
+// (POST /api/whats/bulk). Fuera de ese modo, cada invitado sigue con su
+// botón de "Enviar" individual. En false se oculta todo el envío masivo.
+const SHOW_BULK_SEND = true;
 
 // ── Distribución (gráfica de pastel) del control de pases ─────────────────
 // Poner en true para restaurar el bloque "DISTRIBUCIÓN" del dropdown de pases.
@@ -1666,8 +1667,20 @@ export default function GuestsPage() {
         }
 
         const eligibleCount = bulkEligibleGuests.length
+        // "Seleccionar todos": los titulares por invitar que sí se pueden
+        // enviar (lada +52).
+        const todosEnviables = rowData.filter((g) => g.state === 'creado' && (g.companion_id === null || g.companion_id === undefined) && isSendableGuest(g))
+        const todosElegidos = todosEnviables.length > 0 && todosEnviables.every((g) => bulkSelected.has(g.id))
         return (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'nowrap', flexShrink: 0, justifyContent: 'flex-end' }}>
+                <Button
+                    disabled={bulkSending || todosEnviables.length === 0}
+                    onClick={() => setBulkSelected(todosElegidos ? new Set() : new Set(todosEnviables.map((g) => g.id)))}
+                    className='secondarybutton'
+                    style={{ borderRadius: 99, flexShrink: 0 }}
+                >
+                    {todosElegidos ? t('guests.bulk_clear') : t('guests.bulk_select_all', { count: todosEnviables.length })}
+                </Button>
                 <Button
                     loading={bulkSending}
                     disabled={eligibleCount === 0}
@@ -1797,15 +1810,13 @@ export default function GuestsPage() {
 
         return (
             <>
-                {!SHOW_BULK_SEND && (
-                    <Tooltip placement="topRight" color="var(--brand-color-500)" title={blockReason}>
-                        {!blocked && enabledExtraLanguages.length > 0 ? (
-                            <Dropdown trigger={['click']} popupRender={() => renderSendLanguagePopup(record, false)}>
-                                {sendBtn}
-                            </Dropdown>
-                        ) : sendBtn}
-                    </Tooltip>
-                )}
+                <Tooltip placement="topRight" color="var(--brand-color-500)" title={blockReason}>
+                    {!blocked && enabledExtraLanguages.length > 0 ? (
+                        <Dropdown trigger={['click']} popupRender={() => renderSendLanguagePopup(record, false)}>
+                            {sendBtn}
+                        </Dropdown>
+                    ) : sendBtn}
+                </Tooltip>
 
                 <Tooltip placement="topRight" color="var(--brand-color-500)" title={t('guests.mark_arrow_tooltip')}>
                     <button

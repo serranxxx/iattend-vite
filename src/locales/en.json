@@ -804,6 +804,8 @@
     "reminder_daily_limit": "Only one reminder per guest can be sent per day",
     "bulk_send_all": "Send all",
     "bulk_create": "Create send",
+    "bulk_select_all": "Select all ({{count}})",
+    "bulk_clear": "Clear selection",
     "bulk_cancel": "Cancel",
     "bulk_mode_title": "Select the guests you want to invite",
     "bulk_mode_instructions": "Guests without a number or with a foreign country code are disabled: WhatsApp can't send to them automatically. You can fix their number or mark them as invited with the arrow.",

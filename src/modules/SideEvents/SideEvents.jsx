@@ -136,10 +136,10 @@ const IMAGEN_LINK_MS = 20000
 
 dayjs.extend(relativeTime)
 
-// ── Envío masivo oculto, igual que en GuestsPage ──────────────────────────
-// Poner en true para restaurar "Crear envío", el modo de selección por bloques
-// y su checkbox. Apagado, cada invitado se marca como enviado a mano.
-const SHOW_BULK_SEND = false;
+// ── Envío masivo, igual que en GuestsPage ─────────────────────────────────
+// "Crear envío", el modo de selección con "Seleccionar todos" y su checkbox
+// (lote en POST /api/whats/bulk). En false se oculta todo el envío masivo.
+const SHOW_BULK_SEND = true;
 
 // Morph de la portada: el listado y el editor son ramas distintas del mismo
 // componente, así que la continuidad se hace con un fantasma en `position:
@@ -1054,7 +1054,8 @@ export const SideEvents = ({ invitado = false }) => {
         if (!sendMode) {
             return (
                 <Button
-                    disabled={plan !== 'pro'}
+                    // Un Pop envía con sus propios créditos, sin plan de boda.
+                    disabled={!esPop && plan !== 'pro'}
                     onClick={() => setSendMode(true)}
                     icon={<Send size={14} />}
                     className='bulk-send-btn'
@@ -1066,8 +1067,20 @@ export const SideEvents = ({ invitado = false }) => {
         }
 
         const eligibleCount = bulkEligibleGuests.length
+        // "Seleccionar todos": los titulares por invitar que sí se pueden
+        // enviar (lada +52).
+        const todosEnviables = rawData.filter((g) => g.state === 'creado' && (g.companion_id === null || g.companion_id === undefined) && isSendableGuest(g))
+        const todosElegidos = todosEnviables.length > 0 && todosEnviables.every((g) => bulkSelected.has(g.id))
         return (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'nowrap', flexShrink: 0, justifyContent: 'flex-end' }}>
+                <Button
+                    disabled={bulkSending || todosEnviables.length === 0}
+                    onClick={() => setBulkSelected(todosElegidos ? new Set() : new Set(todosEnviables.map((g) => g.id)))}
+                    className='secondarybutton'
+                    style={{ borderRadius: 99, flexShrink: 0 }}
+                >
+                    {todosElegidos ? t('guests.bulk_clear') : t('guests.bulk_select_all', { count: todosEnviables.length })}
+                </Button>
                 <Button
                     loading={bulkSending}
                     disabled={eligibleCount === 0}
@@ -1872,7 +1885,7 @@ export const SideEvents = ({ invitado = false }) => {
             {renderFiltersButton()}
             {renderRefreshButton()}
 
-            {/* El envío masivo sigue tras SHOW_BULK_SEND: hoy solo hay envío manual */}
+            {/* Envío masivo (SHOW_BULK_SEND) */}
             {tabKey === 'creado' && renderBulkActionsBar()}
         </div>
     )
