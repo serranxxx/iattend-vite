@@ -139,7 +139,7 @@ dayjs.extend(relativeTime)
 // ── Envío masivo, igual que en GuestsPage ─────────────────────────────────
 // "Crear envío", el modo de selección con "Seleccionar todos" y su checkbox
 // (lote en POST /api/whats/bulk). En false se oculta todo el envío masivo.
-const SHOW_BULK_SEND = true;
+const SHOW_BULK_SEND = false;
 
 // Morph de la portada: el listado y el editor son ramas distintas del mismo
 // componente, así que la continuidad se hace con un fantasma en `position:

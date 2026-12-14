@@ -60,7 +60,7 @@ ChartJS.register(ArcElement, Legend);
 // "Seleccionar todos" y su checkbox; el lote lo procesa el backend
 // (POST /api/whats/bulk). Fuera de ese modo, cada invitado sigue con su
 // botón de "Enviar" individual. En false se oculta todo el envío masivo.
-const SHOW_BULK_SEND = true;
+const SHOW_BULK_SEND = false;
 
 // ── Distribución (gráfica de pastel) del control de pases ─────────────────
 // Poner en true para restaurar el bloque "DISTRIBUCIÓN" del dropdown de pases.
