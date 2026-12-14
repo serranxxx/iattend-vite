@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { message } from 'antd'
 import dayjs from 'dayjs'
 import { ChevronRight, X } from 'lucide-react'
-import { crearPopGratis, fetchCorreoPreviewPop } from '../../PlannerEvent/plannerEventApi'
+import { asignarClientePop, crearPopGratis, fetchCorreoPreviewPop } from '../../PlannerEvent/plannerEventApi'
 import { lanzarAnimacionNuevoPop, mostrarToastNuevoPop } from '../../PlannerEvent/lanzarAnimacionNuevoPop'
 import { enModoPruebaPop } from '../../PlannerEvent/modoPruebaPop'
 import { InsigniaPlus } from '../../../modules/SideEvents/PlanPops/InsigniaPlus'
@@ -16,6 +16,10 @@ import s from './MakeAPop.module.css'
   Make a Pop (handoff "Nuevo Pop"). El botón abre un menú con dos caminos:
   · Para mí → se crea el Pop ("Mi Pop", con la fecha de hoy) → animación
     celular + pop + confeti → editor. Los datos se llenan en el editor.
+  · `popExistente` (Mis Pops › ⋯ › Enviar a un cliente): abre directo la
+    ventana de correo para un Pop que ya existe (uno "para mí"); Enviar ahora
+    lo asigna al cliente (POST /api/planner/pop/:id/cliente) y no hay "Editar
+    y enviar después". Al terminar llama `onEnviado` para recargar la lista.
   · Enviar (Pops+) → ventana tipo correo: Nombre, Correo, asunto fijo y la
     vista previa del correo — el correo real de acceso (diseño azul), que
     renderiza el backend (GET /api/planner/pop/correo-preview) —, con
@@ -38,7 +42,7 @@ const ANCHO_CORREO = 1100 // ancho al que se pinta la vista previa del correo (v
 
 const fechaHoy = () => dayjs().format('YYYY-MM-DD')
 
-export const MakeAPop = ({ abierto, pasoInicial = 'menu', onCerrar, anclaRef, movil = false, plus, onSoloPlus }) => {
+export const MakeAPop = ({ abierto, pasoInicial = 'menu', onCerrar, anclaRef, movil = false, plus, onSoloPlus, popExistente = null, onEnviado }) => {
     const { t } = useTranslation()
     const navigate = useNavigate()
     const [paso, setPaso] = useState('menu') // menu · mail
@@ -170,7 +174,10 @@ export const MakeAPop = ({ abierto, pasoInicial = 'menu', onCerrar, anclaRef, mo
     const enviarAhora = () => {
         if (fase || !correoValido || !nombre.trim()) return
         setFase('fly')
-        const peticion = crear({ destino: 'ahora', correo_cliente: correo.trim(), nombre_cliente: nombre.trim() })
+        const cliente = { correo_cliente: correo.trim(), nombre_cliente: nombre.trim() }
+        const peticion = popExistente
+            ? asignarClientePop(popExistente.id, cliente).then(({ data }) => data)
+            : crear({ destino: 'ahora', ...cliente })
         setTimeout(async () => {
             const destinatario = correo.trim() || nombre.trim() || t('nuevo_pop.your_client')
             onCerrar()
@@ -179,6 +186,7 @@ export const MakeAPop = ({ abierto, pasoInicial = 'menu', onCerrar, anclaRef, mo
                 mostrarToastNuevoPop(data?.prueba
                     ? toastPrueba(true)
                     : { icono: '✓', fondoIcono: '#CDF22B', titulo: t('nuevo_pop.sent_title'), texto: t('nuevo_pop.sent_text', { to: destinatario }) })
+                onEnviado?.()
             } catch (err) {
                 message.error(errorDe(err))
             }
@@ -301,7 +309,7 @@ export const MakeAPop = ({ abierto, pasoInicial = 'menu', onCerrar, anclaRef, mo
                     </div>
 
                     <div className={s.acciones}>
-                        <button type='button' className={s.secundario} onClick={enviarDespues}>{t('nuevo_pop.edit_later')}</button>
+                        {!popExistente && <button type='button' className={s.secundario} onClick={enviarDespues}>{t('nuevo_pop.edit_later')}</button>}
                         <button type='button' className={s.primario} onClick={enviarAhora} aria-disabled={!correoValido || !nombre.trim() || undefined}>
                             {t('nuevo_pop.send_now')} ➤
                         </button>
