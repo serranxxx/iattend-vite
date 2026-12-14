@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Button, Checkbox, Dropdown, Spin, Tag, message } from 'antd'
-import { ArrowLeft, ArrowRight, ChevronDown, Copy, Eye, ImageOff, Palette, X } from 'lucide-react'
+import { Button, Checkbox, Dropdown, Input, Modal, Segmented, Spin, Tag, message } from 'antd'
+import { ArrowLeft, ArrowRight, ChevronDown, Copy, Eye, ImageOff, Palette, Search, X } from 'lucide-react'
 import dayjs from 'dayjs'
 import 'dayjs/locale/es'
 import { AdminModal } from '../AdminModal'
@@ -92,9 +92,12 @@ export const CatalogoInvitaciones = ({ tipo }) => {
     const [device, setDevice] = useState('ios')
     const [onHide, setOnHide] = useState(false)
 
-    // Destinos de "Copiar estilos": siempre las invitaciones de tests
-    const [testTargets, setTestTargets] = useState(null)
-    const [loadingTests, setLoadingTests] = useState(false)
+    // Destinos de "Crear copia": invitaciones de tests o de clientes
+    // ('pruebas' | 'reales', los mismos tipos del catálogo), con buscador.
+    const [destTipo, setDestTipo] = useState('pruebas')
+    const [targets, setTargets] = useState({ pruebas: null, reales: null })
+    const [loadingTargets, setLoadingTargets] = useState(false)
+    const [busqueda, setBusqueda] = useState('')
 
     // Picker de qué llevar en la copia (todo seleccionado por default)
     const [copyOpen, setCopyOpen] = useState(false)
@@ -121,7 +124,7 @@ export const CatalogoInvitaciones = ({ tipo }) => {
     const toggleContent = toggleIn(setContentSel)
     const toggleStyle = toggleIn(setStylesSel)
 
-    const confirmCopy = (sourceInv) => {
+    const abrirCopia = (sourceInv) => {
         if (!pickerTarget) return
         const params = new URLSearchParams({ id: pickerTarget.id, copyFrom: sourceInv.id })
         const content = CONTENT_MODULES.filter((m) => contentSel.has(m.key)).map((m) => m.key)
@@ -132,25 +135,52 @@ export const CatalogoInvitaciones = ({ tipo }) => {
         setPickerTarget(null)
     }
 
-    const loadTestTargets = async () => {
-        if (testTargets || loadingTests) return
-        setLoadingTests(true)
+    // A una invitación de cliente: se confirma antes, porque al guardar se
+    // reemplaza el diseño de un evento real.
+    const confirmCopy = (sourceInv) => {
+        if (!pickerTarget) return
+        if (destTipo !== 'reales') { abrirCopia(sourceInv); return }
+        Modal.confirm({
+            title: `¿Copiar a la invitación de ${pickerTarget.owner_name ?? 'este cliente'}?`,
+            content: `Se abrirá ${pickerTarget.name ?? 'su invitación'} en el editor con lo que elegiste de ${sourceInv.name ?? 'esta invitación'}. Es la invitación real de un cliente: si guardas, su diseño se reemplaza.`,
+            okText: 'Sí, abrir la copia',
+            cancelText: 'Cancelar',
+            okButtonProps: { danger: true },
+            zIndex: 2100,
+            onOk: () => abrirCopia(sourceInv),
+        })
+    }
+
+    const loadTargets = async (tipoDestino) => {
+        if (targets[tipoDestino] || loadingTargets) return
+        // El catálogo ya trae las de ese tipo.
+        if (tipoDestino === tipo && invitations.length) {
+            setTargets((prev) => ({ ...prev, [tipoDestino]: invitations }))
+            return
+        }
+        setLoadingTargets(true)
         try {
             let all = []
             let total = 0
             do {
-                const { data } = await fetchAdminInvitaciones({ limit: PAGE_SIZE, offset: all.length, tipo: 'pruebas' })
+                const { data } = await fetchAdminInvitaciones({ limit: PAGE_SIZE, offset: all.length, tipo: tipoDestino })
                 total = data.total ?? 0
                 if (!data.invitations?.length) break
                 all = [...all, ...data.invitations]
             } while (all.length < total)
-            setTestTargets(all)
+            setTargets((prev) => ({ ...prev, [tipoDestino]: all }))
         } catch (error) {
-            console.error('Error al cargar invitaciones de tests:', error)
-            message.error('No se pudieron cargar las invitaciones de tests')
+            console.error('Error al cargar las invitaciones destino:', error)
+            message.error('No se pudieron cargar las invitaciones')
         } finally {
-            setLoadingTests(false)
+            setLoadingTargets(false)
         }
+    }
+
+    const elegirDestino = (tipoDestino) => {
+        setDestTipo(tipoDestino)
+        setBusqueda('')
+        loadTargets(tipoDestino)
     }
 
     const loadAll = useCallback(async (tipoActual) => {
@@ -325,7 +355,7 @@ export const CatalogoInvitaciones = ({ tipo }) => {
                                 placement="topLeft"
                                 onOpenChange={(open) => {
                                     setCopyOpen(open)
-                                    if (open) loadTestTargets()
+                                    if (open) loadTargets(destTipo)
                                     else setPickerTarget(null)
                                 }}
                                 popupRender={() => (
@@ -424,31 +454,58 @@ export const CatalogoInvitaciones = ({ tipo }) => {
                                         ) : (
                                             <>
                                                 <span className={styles.styleTargetsTitle}>
-                                                    Copiar esta invitación a una de tests
+                                                    Copiar esta invitación a
                                                 </span>
-                                                {loadingTests || !testTargets ? (
-                                                    <div className={styles.styleTargetsLoading}><Spin size="small" /></div>
-                                                ) : (
-                                                    <div className={styles.styleTargetsList}>
-                                                        {testTargets.filter((t) => t.id !== inv.id).map((t) => (
-                                                            <div key={t.id} className={styles.styleTargetRow}>
-                                                                <span className={styles.styleTargetUser}>{t.owner_name ?? 'Sin perfil'}</span>
-                                                                <span className={styles.styleTargetName}>{t.name ?? 'Sin publicar'}</span>
-                                                                <Button
-                                                                    size="small"
-                                                                    shape="circle"
-                                                                    className={styles.styleTargetGo}
-                                                                    icon={<ArrowRight size={14} />}
-                                                                    aria-label="Elegir qué llevar a esta invitación"
-                                                                    onClick={() => openPicker(t)}
-                                                                />
-                                                            </div>
-                                                        ))}
-                                                        {!testTargets.filter((t) => t.id !== inv.id).length && (
-                                                            <span className={styles.styleTargetsEmpty}>No hay invitaciones de tests</span>
-                                                        )}
-                                                    </div>
+                                                <Segmented
+                                                    block
+                                                    size="small"
+                                                    value={destTipo}
+                                                    onChange={elegirDestino}
+                                                    options={[{ label: 'Tests', value: 'pruebas' }, { label: 'Clientes', value: 'reales' }]}
+                                                />
+                                                <Input
+                                                    size="small"
+                                                    allowClear
+                                                    prefix={<Search size={13} />}
+                                                    placeholder="Buscar por nombre o invitación"
+                                                    value={busqueda}
+                                                    onChange={(e) => setBusqueda(e.target.value)}
+                                                />
+                                                {destTipo === 'reales' && (
+                                                    <span className={styles.styleTargetsAviso}>
+                                                        Son invitaciones reales: se abren sin guardar y te pediremos confirmar.
+                                                    </span>
                                                 )}
+                                                {loadingTargets || !targets[destTipo] ? (
+                                                    <div className={styles.styleTargetsLoading}><Spin size="small" /></div>
+                                                ) : (() => {
+                                                    const q = busqueda.trim().toLowerCase()
+                                                    const lista = targets[destTipo].filter((t) => t.id !== inv.id && (!q
+                                                        || [t.owner_name, t.owner_email, t.name, t.label].some((v) => v && String(v).toLowerCase().includes(q))))
+                                                    return (
+                                                        <div className={styles.styleTargetsList}>
+                                                            {lista.map((t) => (
+                                                                <div key={t.id} className={styles.styleTargetRow}>
+                                                                    <span className={styles.styleTargetUser}>{t.owner_name ?? 'Sin perfil'}</span>
+                                                                    <span className={styles.styleTargetName}>{t.name ?? 'Sin publicar'}</span>
+                                                                    <Button
+                                                                        size="small"
+                                                                        shape="circle"
+                                                                        className={styles.styleTargetGo}
+                                                                        icon={<ArrowRight size={14} />}
+                                                                        aria-label="Elegir qué llevar a esta invitación"
+                                                                        onClick={() => openPicker(t)}
+                                                                    />
+                                                                </div>
+                                                            ))}
+                                                            {!lista.length && (
+                                                                <span className={styles.styleTargetsEmpty}>
+                                                                    {q ? 'Sin resultados' : destTipo === 'reales' ? 'No hay invitaciones de clientes' : 'No hay invitaciones de tests'}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    )
+                                                })()}
                                             </>
                                         )}
                                     </div>
