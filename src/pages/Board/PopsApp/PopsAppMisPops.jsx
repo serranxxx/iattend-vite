@@ -151,7 +151,9 @@ export const PopsAppMisPops = ({
         }
     }
 
-    const filas = visiblesPops.map(filaDe)
+    // `propio`: los de Mis Pops (no los de Clientes), que también se pueden
+    // mandar a un cliente desde el ⋯ (mismo PlannerSendDrawer que "Enviar").
+    const filas = visiblesPops.map((item, i) => ({ ...filaDe(item, i), propio: true }))
     const porGrupo = (g) => filas.filter(f => f.grupo === g)
     const porFecha = (a, b) => (a.dias ?? Infinity) - (b.dias ?? Infinity)
     const mostradas = porGrupo(filtro).sort(porFecha)
@@ -255,6 +257,12 @@ export const PopsAppMisPops = ({
                         <Copy size={16} /><span className={s.menuTexto}>{t('pops_plus_app.duplicate')}</span><InsigniaPlus />
                     </span>
                     <span className={s.menuPlusFrase}>{t('pops_plus_app.duplicate_text')}</span>
+                </button>
+            )}
+            {f.propio && !f.archivado && onEnviarACliente && (
+                <button type='button' role='menuitem' className={s.menuItem} onClick={() => { setMenu(null); onEnviarACliente(f.item) }}>
+                    <Send size={16} />
+                    <span className={s.menuTexto}>{t('pops_app_mis.send_to_client')}</span>
                 </button>
             )}
             <button type='button' role='menuitem' className={s.menuItem} onClick={() => archivar(f)}>

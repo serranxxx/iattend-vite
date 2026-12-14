@@ -4819,6 +4819,7 @@
     "filter_activos": "Upcoming",
     "filter_borradores": "Drafts",
     "filter_archivo": "Archive",
+    "send_to_client": "Send to a client",
     "empty_filter_activos": "You have no upcoming Pops.",
     "empty_filter_borradores": "You have no drafts.",
     "empty_filter_archivo": "Nothing in the archive yet.",
