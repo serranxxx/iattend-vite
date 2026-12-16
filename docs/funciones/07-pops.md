@@ -80,7 +80,7 @@ Modo **Presencial** o **En línea**. En línea:
 ## Invitados del Pop
 
 - **Agregar:** "De otro evento" e "Individual". **Un Pop no importa desde Excel.**
-- **WhatsApp:** botón de envío **por invitado**, igual que en la boda (un clic, un mensaje, ver [02-invitados.md](02-invitados.md#envíos-por-whatsapp-cómo-funcionan-realmente)). Gasta **1 crédito del Pop** por envío; reintentar es gratis; solo números +52. Sin créditos: "Sin créditos: compra más con el + junto al contador."
+- **WhatsApp:** botón de envío **por invitado**, igual que en la boda (un clic, un mensaje, ver [02-invitados.md](02-invitados.md#envíos-por-whatsapp-cómo-funcionan-realmente)). Gasta **1 crédito del Pop** por envío; reintentar es gratis; números de cualquier país, con su lada. Sin créditos: "Sin créditos: compra más con el + junto al contador."
 - También existen "Copiar link" y "Marcar como invitado".
 - **Buzón de WhatsApp** del Pop (botón con globo de no leídos). Contestar es gratis y solo dentro de 24 horas.
 - **Lector de pases:** el lector permite elegir un Pop con su propia clave. Por ahora la llegada se registra a mano desde la lista; el escaneo del QR de un Pop está en desarrollo.

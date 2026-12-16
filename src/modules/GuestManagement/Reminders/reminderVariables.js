@@ -1,5 +1,6 @@
 import { formatAbsoluteDateEs } from '../../../helpers/assets/eventDateTime'
 import { esVideo } from '../../SideEvents/fotosPortada'
+import { puedeRecibirWhatsapp } from '../entregaWhatsapp'
 
 // Recordatorios (comunicados) por WhatsApp. Ver docs/recordatorios.md.
 //
@@ -71,7 +72,7 @@ export const TEXT_VARIABLE_KEYS = Object.keys(REMINDER_VARIABLES).filter((key) =
 export const IMAGE_VARIABLE_KEYS = Object.keys(REMINDER_VARIABLES).filter((key) => REMINDER_VARIABLES[key].image)
 
 // Solo números de México reciben WhatsApp (mismo criterio que el resto de la página).
-export const isValidPhone = (phone) => /^\+52\d+/.test(phone || '')
+export const isValidPhone = puedeRecibirWhatsapp
 
 const resolveOne = (key, ctx) => REMINDER_VARIABLES[key]?.resolve(ctx) ?? ''
 

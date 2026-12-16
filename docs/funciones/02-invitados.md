@@ -8,7 +8,7 @@
 - **Hoy no existe un botón de "enviar a todos" para las invitaciones.** El organizador toca **"Enviar invitación" en cada familia**, una por una. Ese envío es automático en el sentido de que I attend arma y manda el mensaje solo, pero cada uno lo dispara el organizador.
 - Los **recordatorios** sí se pueden mandar a muchos invitados de una vez, pero el servidor los envía **uno por uno, en fila y a un ritmo controlado** (nunca más de 2.5 mensajes por segundo), no todos al mismo instante.
 - Cuesta **1 crédito por familia** (por titular). Reintentar un envío que no se entregó es gratis.
-- Solo números de **México (+52)** y solo con plan **PRO**.
+- A números de **cualquier país**, con su lada, y solo con plan **PRO**. WhatsApp no permite enviar a algunos países (hoy, Brasil).
 
 El detalle completo está en [Envíos por WhatsApp: cómo funcionan realmente](#envíos-por-whatsapp-cómo-funcionan-realmente).
 
@@ -43,7 +43,7 @@ Cambia según el avance:
 - Sin invitados: "Empieza por tus invitados".
 - Con invitados sin invitar: "N invitados listos para recibir su invitación" y "Crear envío" (hoy solo lleva a Por invitar).
 - Con actividad:
-  - **"Qué hacer hoy"**: invitaciones que no se entregaron ("Reintentar envío"), invitados que "Leyeron su invitación y no contestaron" ("Enviar recordatorio") e invitados "sin número mexicano" ("Corregir").
+  - **"Qué hacer hoy"**: invitaciones que no se entregaron ("Reintentar envío"), invitados que "Leyeron su invitación y no contestaron" ("Enviar recordatorio") e invitados "sin un teléfono válido" ("Corregir").
   - Confirmados contra lugares disponibles, avance de confirmaciones por día y un embudo: Creados → Invitados → Entregados → Leídos → Confirmados → No asisten ("Entregados y Leídos solo cuentan los envíos hechos desde la plataforma").
   - Widget de mesas.
   - Tarjeta "Que Lia se encargue": **todavía no hace nada**; abre un aviso "Muy pronto en I attend".
@@ -54,7 +54,7 @@ El botón **Nuevo invitado** abre tres opciones:
 
 ### Individual ("Agrega uno a la vez")
 Panel con:
-1. **Nombre** (obligatorio) y **teléfono** (opcional). La lada se elige de una lista; México (+52) viene por defecto. El número acepta 10 dígitos.
+1. **Nombre** (obligatorio) y **teléfono** (opcional). La lada se elige de una lista; México (+52) viene por defecto. El número mide lo que corresponde a su país (10 dígitos en México y Estados Unidos).
 2. **Prioridad** A · B · C · D (A = "Tiene que estar sí o sí", B = "Muy importante", C = "Deseable", D = "Opcional"), con el botón **Calcular**: un cuestionario corto ("¿Quieren que esté sí o sí?", "¿Qué tan cercanos son hoy en día?", "¿Están de acuerdo los dos?", "¿Hay compromiso o presión externa por invitarlo?") que sugiere la prioridad.
 3. **Etiqueta** (las de la invitación; "+ Nueva" crea una ahí mismo).
 4. **Lado** (solo si la invitación tiene anfitriones).
@@ -107,7 +107,7 @@ Cada tarjeta muestra nombre, teléfono, código (se copia con un clic), etiqueta
 
 ### Esperando respuesta
 - Cada tarjeta muestra el estado del WhatsApp: **Procesando · Enviado · Entregado · Leyó y no contestó · No se entregó · Enviado manual**, y hace cuánto.
-- Avisos: "N no se entregaron — Número incorrecto o sin WhatsApp" y "Leyeron y no contestaron".
+- Avisos: "N no se entregaron", con cuántas son de cada motivo y qué hacer, y "Leyeron y no contestaron".
 - Acciones: **"Reintentar"** si no se entregó (gratis) o **"Recordar"** (recordatorio individual) en los demás casos. A los que se marcaron a mano no se les ofrece Recordar.
 
 ### Confirmados
@@ -156,14 +156,14 @@ Se abren con el botón **Recordatorios** del encabezado (en computadora), desde 
 3. Se envía. Abajo aparece el avance del envío.
 
 Reglas:
-- Solo titulares con número **+52**. Los acompañantes no lo reciben.
+- Solo titulares con teléfono y lada, de cualquier país. Los acompañantes no lo reciben.
 - **1 crédito por titular**, solo PRO.
 - Máximo 500 titulares por envío.
 - A quien ya recibió **ese mismo** recordatorio en las últimas 20 horas no se le vuelve a mandar ("Ya lo recibió hoy").
 - Un recordatorio no cambia el estado del invitado.
 - Si se necesita un mensaje que no está en el banco, "Solicitar recordatorio" crea una solicitud para I attend.
 
-**Recordatorio individual** ("Recordar" en Esperando respuesta): necesita fecha límite y número +52; máximo **uno al día por invitado**; 1 crédito.
+**Recordatorio individual** ("Recordar" en Esperando respuesta): necesita fecha límite y teléfono con lada; máximo **uno al día por invitado**; 1 crédito.
 
 ## Buzón de WhatsApp
 
@@ -189,7 +189,7 @@ Esta sección existe porque un cliente entendió que los envíos eran masivos e 
 1. En **Por invitar**, el organizador toca **"Enviar invitación"** en la tarjeta de una familia.
 2. La app revisa que se pueda enviar:
    - plan **PRO**;
-   - número con lada **+52** ("Solo puedes hacer envíos nacionales");
+   - teléfono con lada, de cualquier país ("Agrega un teléfono con lada para enviar por WhatsApp");
    - al menos **1 crédito**;
    - la invitación tiene sus datos completos (nombre, anfitriones, tipo de evento y teléfono) y la portada tiene título ("Tu invitación no tiene título. Agrégalo antes de enviarla.").
 3. I attend manda ese **único mensaje** a Meta.
@@ -232,7 +232,8 @@ Estos estados los informa Meta conforme pasan; pueden tardar segundos o más.
 - Gastar un crédito paga el intento de envío; no garantiza que el invitado lo lea ni que conteste.
 
 ### Qué no se puede hacer
-- **Números fuera de México** (sin +52): no se pueden enviar desde I attend. Hay que copiar su link y mandarlo a mano, y luego marcarlo con ✓. En "Qué hacer hoy" aparecen como "sin número mexicano".
+- **Números fuera de México:** se envían igual, con su lada. Los que no tienen teléfono o les falta la lada aparecen en "Qué hacer hoy" como "sin un teléfono válido".
+- **Si WhatsApp no la entrega**, la app avisa en el momento y la tarjeta del invitado dice el motivo: "Sin WhatsApp o no entregable", "WhatsApp no la dejó pasar" (límite de mensajes por persona), "País no disponible", "No acepta estos mensajes" o "Falla temporal". Se puede corregir el número y reintentar gratis, o copiar el link y mandarlo por otro medio.
 - **Enviar sin PRO**: en Lite el camino es "Copiar link" + ✓.
 - **Elegir el texto del mensaje**: la invitación y los recordatorios usan plantillas fijas aprobadas por Meta. El organizador no escribe el texto (salvo las respuestas del buzón dentro de las 24 horas).
 - **Mandar desde el número del organizador**: siempre sale del número de I attend.
@@ -278,7 +279,7 @@ Estos estados los informa Meta conforme pasan; pueden tardar segundos o más.
 
 **¿Puedo mandar la invitación sin WhatsApp?** Sí: "Copiar link", lo mandas por tu cuenta y luego tocas ✓.
 
-**¿Por qué no puedo tocar "Enviar invitación"?** Puede ser porque no tienes PRO, el número no es +52, no tienes créditos, o falta información de la invitación o el título de la portada.
+**¿Por qué no puedo tocar "Enviar invitación"?** Puede ser porque no tienes PRO, el teléfono no tiene lada, no tienes créditos, o falta información de la invitación o el título de la portada.
 
 **¿Mis invitados pueden cambiar su respuesta?** Sí, desde su link. Tú también puedes cambiarla editando al invitado.
 

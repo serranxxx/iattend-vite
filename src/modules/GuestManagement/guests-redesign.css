@@ -972,10 +972,11 @@
     /* Las etiquetas suben al renglón de la identidad; lo que baja son las
        acciones. Con las etiquetas ocupando renglón propio eran tres. */
     .gx-chips-col {
-        flex: 0 0 auto;
+        flex: 0 1 auto;
         flex-direction: row;
         align-items: center;
-        gap: 8px;
+        flex-wrap: wrap;
+        gap: 4px 8px;
     }
 
     .gx-card .gx-pill span {

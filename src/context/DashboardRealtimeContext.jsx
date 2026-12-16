@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { supabase } from '../lib/supabase'
 import { useLia } from './LiaContext'
+import { avisoNoEntregada } from '../modules/GuestManagement/entregaWhatsapp'
 
 const DashboardRealtimeContext = createContext(null)
 
@@ -86,7 +87,15 @@ export const DashboardRealtimeProvider = ({ children }) => {
             if (id ? String(data.invitation_id) !== String(id) : String(data.side_event_id) !== String(popId)) return
             notify({ type: 'info', title: row.contact_name || row.from_phone, body: row.message_body?.slice(0, 80) || 'Nuevo mensaje' })
         })
-        return () => { u1(); u2(); u3() }
+        // Una invitación que WhatsApp no pudo entregar: a quién y por qué.
+        const u4 = subscribe('invitation_message_dispatches', (payload) => {
+            const row = payload.new
+            if (!row?.id) return
+            if (id ? String(row.invitation_id) !== String(id) : String(row.side_event_id) !== String(popId)) return
+            const aviso = avisoNoEntregada(row, t)
+            if (aviso) notify(aviso)
+        })
+        return () => { u1(); u2(); u3(); u4() }
     }, [id, popId, canal, subscribe, notify, t])
 
     useEffect(() => {
