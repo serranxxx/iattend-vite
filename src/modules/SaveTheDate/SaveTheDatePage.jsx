@@ -41,6 +41,7 @@ import { GuestAddTiles } from '../GuestManagement/GuestAddTiles'
 import { GuestsCRUD } from '../../components/Create/GuestsCRUD'
 import styles from './SaveTheDatePage.module.css'
 import '../GuestManagement/guests-redesign.css'
+import { motivoNoEntrega, resumenNoEntregadas, textosDeEntrega } from '../GuestManagement/entregaWhatsapp'
 
 dayjs.extend(relativeTime)
 
@@ -950,8 +951,10 @@ export const SaveTheDatePage = ({ demo = false }) => {
         const when = relativeWhen(record.invitation_sent_at || record.last_update_date)
 
         switch (status) {
-            case 'failed':
-                return { label: t('guests.msg_failed'), badge: 'red', tone: 'failed', when }
+            case 'failed': {
+                const { corto, largo } = textosDeEntrega(motivoNoEntrega(dispatchMap[record.id]) ?? 'otro', t)
+                return { label: corto, ayuda: largo, badge: 'red', tone: 'failed', when }
+            }
             case 'read':
                 return { label: t('guests.msg_read_full'), badge: 'yellow', tone: 'read', when }
             case 'delivered':
@@ -1015,7 +1018,9 @@ export const SaveTheDatePage = ({ demo = false }) => {
         <div className="gx-chips-col">
             <div className="gx-chips">
                 {status && (
-                    <span className="gx-status-badge" data-tone={status.badge}>{status.label}</span>
+                    <Tooltip title={status.ayuda}>
+                        <span className="gx-status-badge" data-tone={status.badge}>{status.label}</span>
+                    </Tooltip>
                 )}
                 {record.tag && (
                     <Tooltip title={renderTag(record.tag)}>
@@ -1414,7 +1419,9 @@ export const SaveTheDatePage = ({ demo = false }) => {
                             <div className="gx-alert-badge">!</div>
                             <div className="gx-alert-texts">
                                 <div className="gx-alert-title">{t('guests.hero_sent_failed_title', { count: failed.length })}</div>
-                                <div className="gx-alert-text">{t('guests.hero_sent_failed_text')}</div>
+                                {resumenNoEntregadas(failed, dispatchMap, t).map((m) => (
+                                    <div key={m.motivo} className="gx-alert-text"><b>{m.n} · {m.corto}.</b> {m.largo}</div>
+                                ))}
                             </div>
                         </div>
                     )}

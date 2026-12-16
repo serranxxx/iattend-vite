@@ -8,10 +8,9 @@ import { GuestsPie } from './GuestsPie'
 import { MesasWidget } from './MesasWidget'
 import { LiaPlanModal } from './LiaPlanModal'
 import styles from './GuestsOverview.module.css'
+import { puedeRecibirWhatsapp } from '../entregaWhatsapp'
 
 dayjs.extend(relativeTime)
-
-const isMexican = (phone) => /^\+52\d+/.test(phone || '')
 
 // ── Lia visible ───────────────────────────────────────────────────────────
 // Controla la tarjeta de Lia de la columna derecha y el pie "o deja que Lia
@@ -64,8 +63,8 @@ export const GuestsOverview = ({
 
     const failedGuests = rowData.filter((g) => dispatchMap[g.id]?.status === 'failed')
     const readNotReplied = waiting.filter((g) => dispatchMap[g.id]?.status === 'read')
-    const invalidPhone = rowData.filter((g) => g.state === 'creado' && !isMexican(g.phone_number))
-    const readyToInvite = created.filter((g) => isMexican(g.phone_number))
+    const invalidPhone = rowData.filter((g) => g.state === 'creado' && !puedeRecibirWhatsapp(g.phone_number))
+    const readyToInvite = created.filter((g) => puedeRecibirWhatsapp(g.phone_number))
 
     // last_update_date de los confirmados aproxima cuándo confirmaron
     const today = dayjs().startOf('day')
@@ -169,7 +168,7 @@ export const GuestsOverview = ({
         : onGoToTab?.('esperando')),
     },
     // No viene del mockup, pero es un caso real que solo el organizador puede
-    // resolver: números sin lada +52 nunca van a poder recibir WhatsApp.
+    // resolver: sin teléfono con lada nunca van a poder recibir WhatsApp.
     // Su botón es la excepción: se queda en blanco.
     stats.invalidPhone.length > 0 && {
       key: 'phone',

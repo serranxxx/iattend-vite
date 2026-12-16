@@ -104,6 +104,7 @@ import { borrarBorrador, guardarBorrador, leerBorrador, rutaCrearCuentaPop } fro
 import { PedirCuenta } from './PopInvitado/PedirCuenta'
 import { BotonComoFunciona, TourPop } from './PopInvitado/TourPop'
 import invS from './PopInvitado/PopInvitado.module.css'
+import { motivoNoEntrega, puedeRecibirWhatsapp, resumenNoEntregadas, textoErrorEnvio, textosDeEntrega } from '../GuestManagement/entregaWhatsapp'
 
 // Selector de estilo del editor de Pops (I attend · Pop · Business · Craft)
 // en la barra de arriba: oculto por ahora; con true regresa.
@@ -679,7 +680,7 @@ export const SideEvents = ({ invitado = false }) => {
     // contadores viven en side_events_guests, una fila por evento.
     const reminderBlockReason = (record) => {
         if (!current?.rsvp_deadline) return { key: 'deadline', label: t('guests.reminder_no_deadline') }
-        if (!/^\+52\d+/.test(record.phone_number)) return { key: 'phone', label: t('guests.tooltip_national_only') }
+        if (!puedeRecibirWhatsapp(record.phone_number)) return { key: 'phone', label: t('guests.tooltip_phone_invalid') }
         if (record.last_reminder_at && dayjs(record.last_reminder_at).isSame(dayjs(), 'day')) return { key: 'daily', label: t('guests.reminder_daily_limit') }
         if (credits < 1) return { key: 'credits', label: t('guests.reminder_no_credits') }
         return null
@@ -874,7 +875,7 @@ export const SideEvents = ({ invitado = false }) => {
     // Definido antes del useMemo de `items` (TDZ: items ejecuta los renders de
     // las columnas de inmediato).
 
-    const isSendableGuest = (g) => /^\+52\d+/.test(g.phone_number)
+    const isSendableGuest = (g) => puedeRecibirWhatsapp(g.phone_number)
 
     const bulkSelectedGuests = rawData.filter((g) => bulkSelected.has(g.id) && g.state === 'creado')
     const bulkEligibleGuests = bulkSelectedGuests.filter(isSendableGuest)
@@ -895,7 +896,8 @@ export const SideEvents = ({ invitado = false }) => {
 
     // Payload de Graph API del envío inicial de side events (misma lógica de
     // templates que onSedingInvitation). Duplicado a propósito: el flujo
-    // individual no se toca.
+    // individual no se toca. A un número fuera de México el backend la cambia
+    // por invitation_retry, la de utilidad (helpers/plantillaUtility.js).
     const buildSideInvitationPayload = (guest) => ({
         messaging_product: "whatsapp",
         to: guest?.phone_number?.replace(/^\+/, ""),
@@ -1142,8 +1144,10 @@ export const SideEvents = ({ invitado = false }) => {
         const when = relativeWhen(record.invitation_sent_at || record.last_update_date)
 
         switch (status) {
-            case 'failed':
-                return { label: t('guests.msg_failed'), badge: 'red', tone: 'failed', when }
+            case 'failed': {
+                const { corto, largo } = textosDeEntrega(motivoNoEntrega(dispatchMap[record.id]) ?? 'otro', t)
+                return { label: corto, ayuda: largo, badge: 'red', tone: 'failed', when }
+            }
             case 'read':
                 return { label: t('guests.msg_read_full'), badge: 'yellow', tone: 'read', when }
             case 'delivered':
@@ -1181,7 +1185,9 @@ export const SideEvents = ({ invitado = false }) => {
         <div className="gx-chips-col">
             <div className="gx-chips">
                 {status && (
-                    <span className="gx-status-badge" data-tone={status.badge}>{status.label}</span>
+                    <Tooltip title={status.ayuda}>
+                        <span className="gx-status-badge" data-tone={status.badge}>{status.label}</span>
+                    </Tooltip>
                 )}
                 {record.tag && (
                     <Tooltip title={renderTag(record.tag)}>
@@ -1219,9 +1225,9 @@ export const SideEvents = ({ invitado = false }) => {
         // Enviar la invitación por WhatsApp (side events de boda con los
         // créditos de la invitación; un Pop con los suyos) y, al lado, marcar
         // a mano. aria-disabled para que el Tooltip con el motivo se vea.
-        const nacional = /^\+52\d+/.test(record.phone_number ?? '')
-        const motivo = !nacional
-            ? t('guests.tooltip_national_only')
+        const telefonoValido = puedeRecibirWhatsapp(record.phone_number)
+        const motivo = !telefonoValido
+            ? t('guests.tooltip_phone_invalid')
             : credits <= 0
                 ? t('side_events.pop_no_credits')
                 : ''
@@ -1236,7 +1242,6 @@ export const SideEvents = ({ invitado = false }) => {
                         onClick={() => {
                             if (motivo) return
                             onSedingInvitation(current, record)
-                                .catch(() => message.error(t('side_events.pop_send_error')))
                         }}
                     >
                         {t(corto ? 'guests.btn_send' : 'guests.btn_send_invitation')}
@@ -1256,7 +1261,7 @@ export const SideEvents = ({ invitado = false }) => {
         if (status === 'undefined') return null
 
         if (status === 'failed') {
-            const blocked = !/^\+52\d+/.test(record.phone_number) || credits <= 0
+            const blocked = !puedeRecibirWhatsapp(record.phone_number) || credits <= 0
             return (
                 <Tooltip placement="topRight" color="var(--brand-color-500)" title={t('side_events.msg_retry_hint')}>
                     <button
@@ -1929,7 +1934,9 @@ export const SideEvents = ({ invitado = false }) => {
                             <div className="gx-alert-badge">!</div>
                             <div className="gx-alert-texts">
                                 <div className="gx-alert-title">{t('guests.hero_sent_failed_title', { count: failed.length })}</div>
-                                <div className="gx-alert-text">{t('guests.hero_sent_failed_text')}</div>
+                                {resumenNoEntregadas(failed, dispatchMap, t).map((m) => (
+                                    <div key={m.motivo} className="gx-alert-text"><b>{m.n} · {m.corto}.</b> {m.largo}</div>
+                                ))}
                             </div>
                         </div>
                     )}
@@ -1967,7 +1974,7 @@ export const SideEvents = ({ invitado = false }) => {
         if (esPop) {
             const { data, error } = await supabase
                 .from('invitation_message_dispatches')
-                .select('guest_id, status, created_at')
+                .select('guest_id, status, created_at, raw_webhook')
                 .eq('side_event_id', popId)
                 .order('created_at', { ascending: false })
             if (error) return
@@ -2134,7 +2141,7 @@ export const SideEvents = ({ invitado = false }) => {
             } catch (error) {
                 clearCreditState()
                 console.log(error.response?.data || error.message);
-                throw error;
+                message.error({ content: textoErrorEnvio(error, t), duration: 6 })
             }
         } else {
             message.warning(t('side_events.warning_complete'))
@@ -5263,8 +5270,8 @@ export const SideEvents = ({ invitado = false }) => {
         const cerrarInvitados = () => setGuestsOpen(false)
         // Envío por WhatsApp desde la lista de invitados del Pop: el mismo
         // envío (y las mismas reglas) que las tarjetas de escritorio.
-        const motivoEnvio = (g) => (!/^\+52\d+/.test(g.phone_number ?? '')
-            ? t('guests.tooltip_national_only')
+        const motivoEnvio = (g) => (!puedeRecibirWhatsapp(g.phone_number)
+            ? t('guests.tooltip_phone_invalid')
             : credits <= 0 ? t('side_events.pop_no_credits') : '')
         const envioPop = (g) => {
             if (g.state === 'creado') {

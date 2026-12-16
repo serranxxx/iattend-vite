@@ -166,7 +166,7 @@ invitado es la URL aprobada en Meta.
      o la de la portada; en un Pop `body.hour`, sin convertir zona: ver
      `eventDateTime.js`) y decida la hora de envío (p. ej. 10:00 del día anterior
      en la zona del evento — `STATE_TIMEZONES` / `body.zonaOnline`);
-   - mande solo a titulares confirmados con `+52`;
+   - mande solo a titulares confirmados con teléfono y lada;
    - no repita: el envío queda en `invitation_reminder_dispatches` con su
      `reminder_template_id`, que sirve para saber si ya salió la víspera de ese
      invitado;
@@ -195,7 +195,7 @@ backend arma el payload de Graph API con el nombre y el idioma de la tabla.
 
 ## Envío
 
-- Solo **titulares** (`companion_id` vacío) con número `+52`. Los acompañantes
+- Solo **titulares** (`companion_id` vacío) con teléfono y lada, de cualquier país. Los acompañantes
   no lo reciben; el resumen muestra cuántas personas cubre el grupo.
 - **1 crédito por titular**, solo plan PRO (igual que el envío masivo de
   invitaciones). El backend responde 202 con cuántos aceptó, la app reserva esos

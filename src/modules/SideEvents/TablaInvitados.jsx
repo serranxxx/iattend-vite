@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import dayjs from 'dayjs'
 import { ArrowDown, ArrowUp, Check, ChevronRight, ClipboardList, CornerDownRight, Link2 } from 'lucide-react'
 import s from './TablaInvitados.module.css'
+import { motivoNoEntrega, textosDeEntrega } from '../GuestManagement/entregaWhatsapp'
 
 /*
   Vista compacta de los invitados de un side event / Pop (SideEvents.jsx,
@@ -63,6 +64,11 @@ export const TablaInvitados = ({ invitados, todos, dispatchMap = {}, onCopyLink,
         const status = dispatchMap[g.id]?.status
         if (!status || status === 'undefined') return null
         const tono = status === 'failed' ? 'mal' : status === 'read' ? 'visto' : status === 'delivered' ? 'bien' : 'neutro'
+        const motivo = motivoNoEntrega(dispatchMap[g.id])
+        if (motivo) {
+            const { corto, largo } = textosDeEntrega(motivo, t)
+            return { label: corto, ayuda: largo, tono }
+        }
         return { label: t(`guests.msg_${status}`, { defaultValue: status }), tono }
     }
 
@@ -209,7 +215,7 @@ export const TablaInvitados = ({ invitados, todos, dispatchMap = {}, onCopyLink,
                                     {mesa && <td>{mesa(g) ? <span className={s.chip}>{mesa(g)}</span> : <span className={s.vacio}>—</span>}</td>}
                                     <td>{g.tag ? <span className={s.chip}>{g.tag}</span> : <span className={s.vacio}>—</span>}</td>
                                     <td className={s.centro}>{g.tier || <span className={s.vacio}>—</span>}</td>
-                                    <td>{e ? <span className={s.envio} data-tono={e.tono}>{e.label}</span> : <span className={s.vacio}>—</span>}</td>
+                                    <td>{e ? <span className={s.envio} data-tono={e.tono} title={e.ayuda ?? e.label}>{e.label}</span> : <span className={s.vacio}>—</span>}</td>
                                     <td>{celdaFecha(g.invitation_sent_at)}</td>
                                     <td>{celdaFecha(g.last_update_date)}</td>
                                     <td>{celdaFecha(g.arrived_at)}</td>

@@ -45,6 +45,7 @@ import { POPULAR_LANGUAGES, flagForLanguage } from '../../helpers/services/langu
 import { formatAbsoluteDateEs } from '../../helpers/assets/eventDateTime';
 import { imagenDelLink } from '../../helpers/invitation/portadaInvitacion';
 import './guests-redesign.css';
+import { motivoNoEntrega, puedeRecibirWhatsapp, resumenNoEntregadas, textoErrorEnvio, textosDeEntrega } from './entregaWhatsapp'
 
 const { useBreakpoint } = Grid;
 
@@ -1001,7 +1002,7 @@ export default function GuestsPage() {
         } catch (error) {
             clearCreditState()
             console.log(error.response?.data || error.message);
-            throw error;
+            message.error({ content: textoErrorEnvio(error, t), duration: 6 })
         }
     };
 
@@ -1078,9 +1079,7 @@ export default function GuestsPage() {
         // cuando hay dispatch por API (processing/sent/delivered/read), lo que
         // ya garantiza que la invitación se envió, incluso en registros viejos
         // con invitation_sent_at en null.
-        // Lada por PREFIJO +52 (no por longitud): hay números válidos con el
-        // '1' de móvil intercalado (+521...) que una longitud exacta rechazaría.
-        if (!/^\+52\d+/.test(record.phone_number)) return { key: 'phone', label: t('guests.tooltip_national_only') }
+        if (!puedeRecibirWhatsapp(record.phone_number)) return { key: 'phone', label: t('guests.tooltip_phone_invalid') }
         // Máximo un recordatorio por día por invitado (last_reminder_at lo
         // escribe el backend tras cada envío exitoso).
         if (record.last_reminder_at && dayjs(record.last_reminder_at).isSame(dayjs(), 'day')) return { key: 'daily', label: t('guests.reminder_daily_limit') }
@@ -1464,9 +1463,9 @@ export default function GuestsPage() {
         })
     }
 
-    // Enviable = con número y lada +52. En modo envío solo estos bloques se
+    // Enviable = con número y lada (de cualquier país). En modo envío solo estos bloques se
     // pueden seleccionar; el resto se atenúa con su motivo visible.
-    const isSendableGuest = (g) => /^\+52\d+/.test(g.phone_number)
+    const isSendableGuest = (g) => puedeRecibirWhatsapp(g.phone_number)
 
     const bulkSelectedGuests = rowData.filter((g) => bulkSelected.has(g.id) && g.state === 'creado')
     const bulkEligibleGuests = bulkSelectedGuests.filter(isSendableGuest)
@@ -1747,8 +1746,10 @@ export default function GuestsPage() {
         const when = relativeWhen(record.invitation_sent_at || record.last_update_date)
 
         switch (status) {
-            case 'failed':
-                return { label: t('guests.msg_failed'), badge: 'red', tone: 'failed', when }
+            case 'failed': {
+                const { corto, largo } = textosDeEntrega(motivoNoEntrega(dispatchMap[record.id]) ?? 'otro', t)
+                return { label: corto, ayuda: largo, badge: 'red', tone: 'failed', when }
+            }
             case 'read':
                 return { label: t('guests.msg_read_full'), badge: 'yellow', tone: 'read', when }
             case 'delivered':
@@ -1773,7 +1774,7 @@ export default function GuestsPage() {
 
     // Acción del tab Por invitar: píldora morada "Enviar invitación" (WhatsApp)
     // y, a su derecha, un botón de check para marcarlo como invitado a mano.
-    // El envío se deshabilita sin lada nacional, sin créditos o sin plan Pro;
+    // El envío se deshabilita sin un teléfono con lada, sin créditos o sin plan Pro;
     // el check siempre está disponible.
     const renderCreatedAction = (record) => {
         if (record.companion_id !== null && record.companion_id !== undefined) return null
@@ -1783,12 +1784,12 @@ export default function GuestsPage() {
             return isSendableGuest(record) ? renderBulkCheck(record) : null
         }
 
-        const isNational = /^\+52\d+/.test(record.phone_number)
-        const blocked = !isNational || credits <= 0 || plan !== 'pro'
+        const telefonoValido = puedeRecibirWhatsapp(record.phone_number)
+        const blocked = !telefonoValido || credits <= 0 || plan !== 'pro'
         const blockReason = plan !== 'pro'
             ? ''
-            : !isNational
-                ? t('guests.tooltip_national_only')
+            : !telefonoValido
+                ? t('guests.tooltip_phone_invalid')
                 : credits <= 0
                     ? t('guests.reminder_no_credits')
                     : ''
@@ -1840,7 +1841,7 @@ export default function GuestsPage() {
     //
     // Nota: los botones usan aria-disabled en vez de disabled. Un <button>
     // deshabilitado no emite eventos de mouse y el Tooltip con el motivo del
-    // bloqueo (sin fecha límite, sin créditos, lada no mexicana...) nunca se
+    // bloqueo (sin fecha límite, sin créditos, teléfono sin lada...) nunca se
     // vería.
     const renderSentAction = (record) => {
         if (record.companion_id !== null && record.companion_id !== undefined) return null
@@ -1851,7 +1852,7 @@ export default function GuestsPage() {
         if (status === 'undefined') return null
 
         if (status === 'failed') {
-            const blocked = !/^\+52\d+/.test(record.phone_number) || credits <= 0
+            const blocked = !puedeRecibirWhatsapp(record.phone_number) || credits <= 0
             const retryBtn = (
                 <button
                     type="button"
@@ -1981,7 +1982,9 @@ export default function GuestsPage() {
         <div className="gx-chips-col">
             <div className="gx-chips">
                 {status && (
-                    <span className="gx-status-badge" data-tone={status.badge}>{status.label}</span>
+                    <Tooltip title={status.ayuda}>
+                        <span className="gx-status-badge" data-tone={status.badge}>{status.label}</span>
+                    </Tooltip>
                 )}
                 {record.tag && (
                     <Tooltip title={isTagLong(record.tag) ? renderTagFull(record.tag) : ''}>
@@ -2341,7 +2344,10 @@ export default function GuestsPage() {
                                     {t('guests.hero_sent_failed_title', { count: demoFailed ? 1 : failed.length })}
                                     {demoFailed && <span className="gx-demo-chip">{t('guests_tour.demo_chip')}</span>}
                                 </div>
-                                <div className="gx-alert-text">{t('guests.hero_sent_failed_text')}</div>
+                                {demoFailed && <div className="gx-alert-text">{t('guests.delivery.sin_whatsapp_help')}</div>}
+                                {resumenNoEntregadas(failed, dispatchMap, t).map((m) => (
+                                    <div key={m.motivo} className="gx-alert-text"><b>{m.n} · {m.corto}.</b> {m.largo}</div>
+                                ))}
                             </div>
                         </div>
                     )}

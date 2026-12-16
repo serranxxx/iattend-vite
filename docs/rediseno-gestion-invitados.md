@@ -79,7 +79,7 @@ Las acciones se reimplementaron por tab en vez de salir de la columna `send`:
 
 Los botones deshabilitados usan **`aria-disabled` en vez de `disabled`**: un `<button disabled>`
 no emite eventos de mouse y el Tooltip con el motivo del bloqueo (sin fecha límite, sin
-créditos, lada no mexicana) nunca se vería.
+créditos, teléfono sin lada) nunca se vería.
 
 ### Fecha límite de confirmación
 

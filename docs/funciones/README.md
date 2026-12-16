@@ -28,7 +28,7 @@ Cada archivo explica, en lenguaje claro: qué es, quién lo puede usar (plan y t
 ## Los cinco puntos que más confunden a los clientes
 
 1. **Los envíos por WhatsApp no son masivos con un clic.** Cada invitación es un mensaje individual (nombre y link de cada invitado) y hoy se manda con un clic por familia. Los recordatorios se pueden pedir para muchos, pero el servidor los envía uno por uno a un ritmo controlado. Ver [02-invitados.md](02-invitados.md#envíos-por-whatsapp-cómo-funcionan-realmente).
-2. **WhatsApp solo funciona con PRO y con números de México (+52).** Lite y números del extranjero usan "Copiar link" y lo mandan a mano.
+2. **WhatsApp solo funciona con PRO**, con números de cualquier país que tengan su lada. Lite usa "Copiar link" y lo manda a mano.
 3. **La invitación no se guarda sola:** los invitados no ven cambios hasta tocar Publicar.
 4. **La fecha límite para confirmar no bloquea al invitado.**
 5. **Los créditos son de cada evento**, no de la cuenta, y no se pasan de una boda a un Pop.
