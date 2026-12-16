@@ -5,12 +5,12 @@ import { AlertTriangle, ArrowLeft, CalendarHeart, Check, ChevronRight, ChevronUp
 import axios from 'axios'
 import { supabase } from '../../../lib/supabase'
 import { supabaseAuthHeaders } from '../../../lib/authHeaders'
-import { PROPS_SELECT_LADA, buildPhoneNumberSafe } from '../../../helpers/assets/phoneCodes'
+import { PROPS_SELECT_LADA, buildPhoneNumberSafe, largoDeNumero } from '../../../helpers/assets/phoneCodes'
 import {
     FORMATOS, MAX_FILAS, MULTIPLES, LADA_POR_OMISION,
     leerArchivo, leerTexto, leerHoja, hojasConDatos, resumenParaIA, aplicarMapeo,
     resolverAcompanantes, indiceExistentes, problemasDe, paraConfirmar,
-    mapeoLocal, normalizar, ladaSugerida, nombreSugerido, esNombreGenerico, paresRepetidos, unirCopia, separarTelefono,
+    mapeoLocal, normalizar, ladaSugerida, nombreSugerido, esNombreGenerico, paresRepetidos, unirCopia, separarTelefono, numeroCompleto,
 } from './leerLista'
 import s from './ImportarInvitados.module.css'
 
@@ -293,7 +293,7 @@ export const ImportarInvitados = ({ invitationId, sideEventId, esPop = false, ar
             const c = {
                 lada,
                 sinLada: num.length === 10 && !f.phone_code && !lada,
-                incompleto: num.length > 0 && num.length !== 10,
+                incompleto: num.length > 0 && !numeroCompleto(f.phone_code, num),
                 sinTelefono: !num && f.companion_key == null && !f.companion_raw,
                 generico: nombreSugerido(f, titular),
                 sinNombre: !f.name?.trim(),
@@ -574,7 +574,7 @@ export const ImportarInvitados = ({ invitationId, sideEventId, esPop = false, ar
                     {ed ? (
                         <span className={s.telefonoEditar}>
                             <Select className={s.lada} value={f.phone_code ?? undefined} placeholder={tt('lada')} {...PROPS_SELECT_LADA} popupMatchSelectWidth={false} onChange={(v) => editar(f.key, { phone_code: v })} />
-                            <Input className={s.campo} value={f.phone_number} placeholder={tt('ten_digits')} maxLength={10} inputMode="numeric" onChange={(e) => editar(f.key, { phone_number: e.target.value.replace(/\D/g, '').slice(0, 10) })} />
+                            <Input className={s.campo} value={f.phone_number} placeholder={largoDeNumero(f.phone_code).max === 10 ? tt('ten_digits') : tt('number')} maxLength={largoDeNumero(f.phone_code).max} inputMode="numeric" onChange={(e) => editar(f.key, { phone_number: e.target.value.replace(/\D/g, '').slice(0, largoDeNumero(f.phone_code).max) })} />
                         </span>
                     ) : (
                         <span className={s.linea}>

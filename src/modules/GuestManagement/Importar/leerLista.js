@@ -5,7 +5,7 @@
 // qué columna es cada dato (`mapeo`) y aquí se aplica a todas las filas
 // (`aplicarMapeo`). Lo mismo cuando el organizador cambia una columna a mano.
 import * as XLSX from 'xlsx'
-import { PHONE_CODES, findPhoneCodeByDigits } from '../../../helpers/assets/phoneCodes'
+import { PHONE_CODES, findPhoneCodeByDigits, largoDeNumero } from '../../../helpers/assets/phoneCodes'
 
 export const FORMATOS = '.xlsx,.xls,.csv,.ods,.numbers,.tsv,.txt'
 export const MAX_FILAS = 3000
@@ -106,17 +106,59 @@ export const normalizar = (s) => String(s ?? '')
 
 const ultimos10 = (tel) => String(tel ?? '').replace(/\D/g, '').slice(-10)
 
+// Para comparar teléfonos: los últimos 10 dígitos ya con su lada ('' si no
+// alcanza). Así un número de 8 dígitos (+502…) también se compara.
+const claveTelefono = (f) => {
+    const t = ultimos10(`${f.phone_code ?? ''}${f.phone_number ?? ''}`)
+    return t.length === 10 ? t : ''
+}
+
+// ¿El número mide lo que debe para su lada? (sin lada: 10 dígitos).
+export const numeroCompleto = (code, number) => {
+    const { min, max } = largoDeNumero(code)
+    const n = String(number ?? '').length
+    return n >= min && n <= max
+}
+
+const LADAS = [...new Set(PHONE_CODES.map((p) => p.code.replace('+', '')))].sort((a, b) => b.length - a.length)
+// México: "521…" es el celular de antes (un 1 de más entre la lada y el número).
+const sinUnoDeMexico = (lada, numero) => (lada === '52' && numero.length === 11 && numero[0] === '1' ? numero.slice(1) : numero)
+
 // Teléfono tal cual del Excel (espacios, guiones, paréntesis, lada pegada).
+// No todos miden 10 dígitos: Guatemala tiene 8, España 9.
 export const separarTelefono = (raw, codigoCol) => {
-    const digitos = String(raw ?? '').replace(/\D/g, '')
-    let code = null
-    if (codigoCol) {
-        const d = String(codigoCol).replace(/\D/g, '')
-        code = d ? (findPhoneCodeByDigits(d)?.code ?? `+${d}`) : null
+    const original = String(raw ?? '').trim()
+    let digitos = original.replace(/\D/g, '')
+    const conCeros = digitos.startsWith('00')
+    if (conCeros) digitos = digitos.slice(2)
+
+    // Con "+" (o "00") la lada viene escrita: se lee completa.
+    if (digitos && (conCeros || /^\(?\s*\+/.test(original))) {
+        const lada = LADAS.find((l) => digitos.startsWith(l))
+        return lada
+            ? { code: `+${lada}`, number: sinUnoDeMexico(lada, digitos.slice(lada.length)) }
+            : { code: null, number: digitos }
     }
-    if (digitos.length <= 10) return { code, number: digitos }
-    const lada = digitos.slice(0, -10)
-    return { code: code ?? findPhoneCodeByDigits(lada)?.code ?? null, number: digitos.slice(-10) }
+
+    // La lada en su propia columna (a veces también repetida en el número).
+    const deCol = String(codigoCol ?? '').replace(/\D/g, '')
+    if (deCol) {
+        const repetida = digitos.startsWith(deCol) && !(digitos.length <= 10 && largoDeNumero(`+${deCol}`).min === 10)
+            && digitos.length - deCol.length >= 7
+        return { code: `+${deCol}`, number: repetida ? sinUnoDeMexico(deCol, digitos.slice(deCol.length)) : digitos }
+    }
+
+    if (digitos.length <= 10) return { code: null, number: digitos }
+    const antes = digitos.slice(0, -10)
+    const numero = digitos.slice(-10)
+    const conocida = antes === '521' ? '+52' : findPhoneCodeByDigits(antes)?.code
+    if (conocida) return { code: conocida, number: numero }
+    // Centroamérica sin "+" (50240045425): 8 dígitos, y 50x no es clave de México.
+    if (/^50[1-9]\d{8}$/.test(digitos)) return { code: `+${digitos.slice(0, 3)}`, number: digitos.slice(3) }
+    // Marcación de antes en México (01, 044, 045).
+    if (['01', '044', '045'].includes(antes)) return { code: null, number: numero }
+    // No se adivina: completo, para que se marque por revisar.
+    return { code: null, number: digitos }
 }
 
 const TIPOS_LOCALES = {
@@ -203,7 +245,7 @@ export const duplicadosEnArchivo = (filas) => {
     const vistos = new Set()
     const dup = new Set()
     filas.forEach((f) => {
-        const claves = [ultimos10(f.phone_number).length === 10 ? `t:${ultimos10(f.phone_number)}` : null, normalizar(f.name) ? `n:${normalizar(f.name)}` : null].filter(Boolean)
+        const claves = [claveTelefono(f) ? `t:${claveTelefono(f)}` : null, normalizar(f.name) ? `n:${normalizar(f.name)}` : null].filter(Boolean)
         if (claves.some((c) => vistos.has(c))) dup.add(f.key)
         claves.forEach((c) => vistos.add(c))
     })
@@ -216,10 +258,10 @@ export const problemasDe = (f, { existentes, dupArchivo }) => {
     const p = []
     if (!f.name?.trim()) p.push('sin_nombre')
     const num = String(f.phone_number ?? '')
-    if (num && num.length !== 10) p.push('telefono')
+    if (num && !numeroCompleto(f.phone_code, num)) p.push('telefono')
     if (num.length === 10 && !f.phone_code) p.push('sin_lada')
-    const tel = ultimos10(num)
-    if ((tel.length === 10 && existentes.telefonos.has(tel)) || (f.name && existentes.nombres.has(normalizar(f.name)))) p.push('duplicado_evento')
+    const tel = claveTelefono(f)
+    if ((tel && existentes.telefonos.has(tel)) || (f.name && existentes.nombres.has(normalizar(f.name)))) p.push('duplicado_evento')
     if (dupArchivo.has(f.key)) p.push('duplicado_archivo')
     if (f.companion_raw && f.companion_key == null) p.push('sin_titular')
     return p
@@ -303,8 +345,8 @@ export const paresRepetidos = (filas) => {
     const primera = new Map()
     const pares = new Map()
     filas.forEach((f) => {
-        const tel = ultimos10(f.phone_number)
-        const claves = [tel.length === 10 ? `t:${tel}` : null, normalizar(f.name) && !esNombreGenerico(f.name) ? `n:${normalizar(f.name)}` : null].filter(Boolean)
+        const tel = claveTelefono(f)
+        const claves = [tel ? `t:${tel}` : null, normalizar(f.name) && !esNombreGenerico(f.name) ? `n:${normalizar(f.name)}` : null].filter(Boolean)
         const original = claves.map((c) => primera.get(c)).find((k) => k != null)
         if (original != null) pares.set(f.key, original)
         else claves.forEach((c) => primera.set(c, f.key))
