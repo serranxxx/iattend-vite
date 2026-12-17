@@ -8,7 +8,8 @@
     cursor: grab;
     user-select: none;
     -webkit-user-select: none;
-    touch-action: none;
+    -webkit-touch-callout: none;
+    touch-action: pan-y;
 }
 
 /* ── Texto ── */
@@ -440,7 +441,8 @@
     cursor: grab;
     user-select: none;
     -webkit-user-select: none;
-    touch-action: none;
+    -webkit-touch-callout: none;
+    touch-action: pan-y;
     transition: background 0.15s ease, border-color 0.15s ease;
 }
 

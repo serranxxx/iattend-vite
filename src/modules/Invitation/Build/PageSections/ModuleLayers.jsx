@@ -33,7 +33,7 @@ const PARTS = {
     greeting: [text('greeting.title'), text('greeting.description', 'body')],
     family: [text('people.title'), content('lp_people', Users)],
     quote: [{ key: 'quote_text', icon: Type, label: 'lp_quote', act: { select: 'quote_text' } }],
-    itinerary: [content('lp_moments', ListOrdered)],
+    itinerary: [text('itinerary.title'), content('lp_moments', ListOrdered)],
     dresscode: [text('dresscode.title'), text('dresscode.description', 'body', 'lp_description'), bar('dress_colors', 'lp_palette', Palette), bar('dress_images', 'lp_images', Images)],
     gifts: [text('gifts.title'), text('gifts.description', 'body', 'lp_description'), content('lp_cards', CreditCard)],
     destinations: [text('destinations.title'), text('destinations.description', 'body', 'lp_description'), content('lp_places', MapPin)],
@@ -156,7 +156,7 @@ export const ModuleLayers = ({
         const item = (invitation?.decorations?.[desde] ?? []).find((it) => it.id === itemId)
         if (!item) return
         const atras = toSegment ? toSegment.endsWith('-back') : item.z === 'back'
-        const movido = { ...item, z: atras ? 'back' : undefined, ...(desde !== hacia ? { x: 50, y: 50 } : {}) }
+        const movido = { ...item, z: atras ? 'back' : undefined, ...(desde !== hacia ? { x: 50, y: 50, u: undefined, anc: undefined } : {}) }
         setInvitation((prev) => {
             const decor = { ...(prev.decorations ?? {}) }
             decor[desde] = (decor[desde] ?? []).filter((it) => it.id !== itemId)

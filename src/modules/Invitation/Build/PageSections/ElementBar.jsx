@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Input, Popover, Segmented, Select, Switch } from 'antd'
-import { AlignJustify, Ban, Blend, CircleAlert, Copy, Link2, RectangleHorizontal, CopyPlus, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Group, Lock, Pin, PinOff, RotateCw, Scaling, SquareRoundCorner, Trash2, Ungroup } from 'lucide-react'
+import { AlignJustify, ArrowDown, ArrowUp, Ban, Blend, BringToFront, CircleAlert, Copy, Link2, RectangleHorizontal, CopyPlus, Crop, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Group, Layers, Lock, LockOpen, Pin, PinOff, RotateCw, Scaling, SendToBack, SquareRoundCorner, Trash2, Ungroup } from 'lucide-react'
 import { useFonts } from '../../../../context/FontsContext'
 import { fonts as fallbackFonts } from '../../../../helpers/assets/fonts'
 import { LiveSlider } from './barControls'
@@ -13,9 +13,9 @@ import { AR_TRANSPARENTE, ESTILOS_BOTON, GROSORES_BORDE, destinoBoton, esCopiar,
 
 // Barra de propiedades del elemento suelto elegido en la pieza (arriba del
 // teléfono, como en Canva): color, borde, esquinas, voltear y transparencia;
-// en los textos, además, la tipografía. Bloquear, duplicar, eliminar y capas
-// van en la barra sobre el elemento (SectionLayer en iattend-events). El
-// color se elige en el panel lateral (ColorPanel).
+// en los textos, además, la tipografía; las capas (`onCapa`) y, al
+// final, bloquear, duplicar y eliminar (`acciones`). El color se elige en el
+// panel lateral (ColorPanel).
 
 const BOX_SHAPES = new Set(['square', 'rect'])
 const STROKE_STYLES = [
@@ -26,8 +26,8 @@ const STROKE_STYLES = [
 ]
 
 // Es la barra del elemento elegido de todos los editores (EditorShell). En
-// la invitación bloquear, duplicar, eliminar y capas van sobre el elemento,
-// en la pieza; un side event / Pop pasa `group` y suma en la barra tamaño,
+// la invitación pasa `acciones` ({ onCandado, onDuplicar, onEliminar }); un
+// side event / Pop pasa `group` y suma en la barra tamaño,
 // giro, ocultar, duplicar y quitar (con varios elegidos, `group.count`, solo
 // van esos y la transparencia):
 //   { count, onScale(w, o), onRotate(rot, o), hidden, onToggleHidden,
@@ -38,6 +38,13 @@ const STROKE_STYLES = [
 // AjustesPincel): cinco grosores ya hechos y la barra de opacidad del color.
 const VECTOR_GROSORES = [1, 2, 3.5, 6, 10]
 const SHAPE_GROSORES = [1, 2, 4, 7, 12]
+// Orden del elemento en su sección (Editor/moverCapa.js).
+const CAPAS = [
+    { id: 'front', Icon: BringToFront },
+    { id: 'up', Icon: ArrowUp },
+    { id: 'down', Icon: ArrowDown },
+    { id: 'back', Icon: SendToBack },
+]
 const cercanoA = (lista, v) => lista.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a), lista[0])
 const TrazoYOpacidad = ({ grosores, grosor, onGrosor, color, opacity, onOpacity, t }) => {
     const actual = grosor > 0 ? cercanoA(grosores, grosor) : null
@@ -140,7 +147,7 @@ const TextoYLink = ({ item, onPatch, t }) => {
 // `soloAcciones` (texto suelto de un Pop): solo las acciones del grupo (giro,
 // agrupar, anclar, ocultar, duplicar, quitar), para ir al final de la barra
 // de texto (TextBar `extra`), que ya trae tamaño, color y transparencia.
-export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, group = null, pieceWidth = 390, soloAcciones = false, popExterno = null, openExterno = null }) => {
+export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCapa = null, puedeCapa = null, acciones: deLaPieza = null, onRecortar = null, group = null, pieceWidth = 390, soloAcciones = false, popExterno = null, openExterno = null }) => {
     const { t } = useTranslation()
     const { fonts: activeFonts } = useFonts()
     const fontOptions = activeFonts.length ? activeFonts : fallbackFonts
@@ -153,6 +160,7 @@ export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, grou
     const isBoton = item.kind === 'boton' && !multi
     const vector = useVector(isVector ? item.src : null)
     const sw = item.strokeWidth ?? 0
+    const radioMax = Math.max(10, Math.round((item.w ?? 40) * 1.95))
     const fill = item.color === 'transparent' ? null : item.color || accent
 
     const pop = (id, content, trigger) => (
@@ -412,6 +420,23 @@ export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, grou
 
             {item.kind && item.kind !== 'sticker' && !multi && <span className={styles.divider} />}
 
+            {onRecortar && !item.locked && (
+                <>
+                    <button type="button" className={styles.textBtn} data-on={Boolean(item.crop) || undefined} title={t('build_editor.crop_hint')} onClick={onRecortar}>
+                        <Crop size={18} /> {t('build_editor.crop')}
+                    </button>
+                    {/* Hasta la mitad del ancho: con 1:1 queda un círculo. */}
+                    {pop('radius', (
+                        <LiveSlider label={t('build_editor.eb_radius')} value={Math.min(item.radius ?? 0, radioMax)} min={0} max={radioMax} onChange={(v, o) => onPatch({ radius: v }, o)} />
+                    ), (
+                        <button type="button" className={styles.iconBtn} data-on={open === 'radius' || undefined} title={t('build_editor.eb_radius')} aria-label={t('build_editor.eb_radius')}>
+                            <SquareRoundCorner size={18} />
+                        </button>
+                    ))}
+                    <span className={styles.divider} />
+                </>
+            )}
+
             {/* Voltear: los dos espejos directo en la barra (sin menú). Un botón no se voltea. */}
             {!multi && !isBoton && (
                 <>
@@ -432,6 +457,45 @@ export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, grou
                     <Blend size={18} />
                 </button>
             ))}
+
+            {/* Capas: queda abierto para subir o bajar varios pasos. */}
+            {onCapa && !multi && (
+                <>
+                    <span className={styles.divider} />
+                    {pop('capas', (
+                        <div className={styles.menu}>
+                            {CAPAS.map((capa) => {
+                                const { id } = capa
+                                const off = puedeCapa ? !puedeCapa(id) : false
+                                return (
+                                    <button key={id} type="button" className={styles.menuItem} aria-disabled={off || undefined} data-off={off || undefined} onClick={() => !off && onCapa(id)}>
+                                        <capa.Icon size={16} /> {t(`build_editor.eb_layer_${id}`)}
+                                    </button>
+                                )
+                            })}
+                        </div>
+                    ), (
+                        <button type="button" className={styles.iconBtn} data-on={open === 'capas' || undefined} title={t('build_editor.eb_layers')} aria-label={t('build_editor.eb_layers')}>
+                            <Layers size={18} />
+                        </button>
+                    ))}
+                </>
+            )}
+
+            {deLaPieza && !multi && (
+                <>
+                    <span className={styles.divider} />
+                    {[
+                        { id: item.locked ? 'unlock' : 'lock', Icon: item.locked ? Lock : LockOpen, on: item.locked, onClick: deLaPieza.onCandado },
+                        { id: 'duplicate', Icon: CopyPlus, onClick: deLaPieza.onDuplicar },
+                        { id: 'delete', Icon: Trash2, onClick: deLaPieza.onEliminar },
+                    ].map((a) => (
+                        <button key={a.id} type="button" className={styles.iconBtn} data-on={a.on || undefined} title={t(`build_editor.eb_${a.id}`)} aria-label={t(`build_editor.eb_${a.id}`)} onClick={a.onClick}>
+                            <a.Icon size={18} />
+                        </button>
+                    ))}
+                </>
+            )}
 
             {acciones}
         </div>

@@ -157,6 +157,7 @@ const mergeSourceIntoTranslation = (translationContent, newSource) => {
     }
     if (result.notices && t.notices) {
         if (t.notices.title !== undefined) result.notices.title = t.notices.title
+        if (t.notices.guide_label !== undefined) result.notices.guide_label = t.notices.guide_label
         if (result.notices.notices && result.notices.notices.length === t.notices.notices?.length) {
             result.notices.notices = result.notices.notices.map((n, i) => ({
                 ...n,
@@ -423,6 +424,27 @@ export const BuildPage = () => {
             if (field === 'date') el.parentElement?.querySelector('.ant-picker input')?.click()
         }, 120)
     }
+
+    // Elementos puestos antes de la posición exacta: la pieza los mide al abrir
+    // y aquí cambian su `y` (mismo lugar, otra unidad). No es un cambio del
+    // organizador: sin historial ni "sin guardar"; se va con lo que publique.
+    useEffect(() => {
+        const onExacta = ({ detail: { section, items } }) => {
+            const porId = new Map((items ?? []).map((it) => [it.id, it]))
+            const convertir = (inv) => {
+                const lista = inv?.decorations?.[section]
+                if (!lista?.some((it) => it.u !== 'w' && porId.has(it.id))) return inv
+                return {
+                    ...inv,
+                    decorations: { ...inv.decorations, [section]: lista.map((it) => (it.u !== 'w' && porId.has(it.id) ? { ...it, ...porId.get(it.id) } : it)) },
+                }
+            }
+            if (!activeLang) setCopy(convertir)
+            else setTranslations((prev) => (prev[activeLang] ? { ...prev, [activeLang]: { ...prev[activeLang], content: convertir(prev[activeLang].content) } } : prev))
+        }
+        window.addEventListener('iattend-layers-exacta', onExacta)
+        return () => window.removeEventListener('iattend-layers-exacta', onExacta)
+    }, [activeLang])
 
     const onCanvasBlur = () => {
         setSelectedField(null)
@@ -823,6 +845,36 @@ export const BuildPage = () => {
         await proceedWithSpanishSave('save')
     }
 
+    // ⌘S / Ctrl+S: lo mismo que el botón del header (Publicar, o Escribir para
+    // Administración). Sin cambios no hace nada; nunca abre "Guardar página".
+    // La pieza avisa con `iattend-guardar` cuando el foco está dentro de ella.
+    const guardarRef = useRef(null)
+    const guardandoRef = useRef(false)
+    useEffect(() => {
+        guardarRef.current = async () => {
+            if (saved || guardandoRef.current || translationWarning) return
+            guardandoRef.current = true
+            try {
+                await (session?.user?.role === 'Administration' ? onWriteChanges() : onSaveChanges())
+            } catch { /* el aviso ya salió */ } finally { guardandoRef.current = false }
+        }
+    })
+    useEffect(() => {
+        // Un instante, para que entre lo último que se escribió.
+        const guardar = () => setTimeout(() => guardarRef.current?.(), 60)
+        const onKey = (e) => {
+            if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key?.toLowerCase() !== 's') return
+            e.preventDefault()
+            if (!e.repeat) guardar()
+        }
+        window.addEventListener('keydown', onKey)
+        window.addEventListener('iattend-guardar', guardar)
+        return () => {
+            window.removeEventListener('keydown', onKey)
+            window.removeEventListener('iattend-guardar', guardar)
+        }
+    }, [])
+
     const getNewInvitations = async () => {
 
         const {
@@ -951,7 +1003,10 @@ export const BuildPage = () => {
                     if (sk.includes('colors') && sourceGenerals.colors) generals.colors = sourceGenerals.colors
                     if (sk.includes('fonts') && sourceGenerals.fonts) generals.fonts = sourceGenerals.fonts
                     if (sk.includes('texture') && sourceGenerals.texture !== undefined) generals.texture = sourceGenerals.texture
-                    if (sk.includes('separator') && sourceGenerals.separator !== undefined) generals.separator = sourceGenerals.separator
+                    if (sk.includes('separator') && sourceGenerals.separator !== undefined) {
+                        generals.separator = sourceGenerals.separator
+                        generals.module_gap = sourceGenerals.module_gap ?? null
+                    }
                     if (sk.includes('positions') && sourceGenerals.positions) generals.positions = sourceGenerals.positions
                     next.generals = generals
 

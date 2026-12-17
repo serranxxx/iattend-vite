@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Popover } from 'antd'
 import { Music } from 'lucide-react'
@@ -12,6 +12,7 @@ import { ModuleOrder } from './ModuleOrder'
 import { ModuleLayers } from './ModuleLayers'
 import { CancionPop } from '../../../SideEvents/CancionPop'
 import { PdfLayers } from '../../Pdf/PdfLayers'
+import { CercaContext } from '../../../Editor/cercaContext'
 import { TrazoSvg } from '../../../Editor/Dibujo'
 import { esPdf, SECCION_PDF } from '../../Pdf/pdfInvitacion'
 import styles from './EditCanvas.module.css'
@@ -34,7 +35,6 @@ const useOutsideClose = (open, onClose) => {
 // Vidrio esmerilado de los popovers (#FFF al 80 %, blur 8px). Va inline en el
 // contenedor del Popover: el CSS-in-JS de antd se inyecta después que el CSS
 // de la app y le ganaba al fondo blanco.
-const CARD_WIDTH = 390
 // Alto de una pantalla de la pieza (.card): la portada lo sigue midiendo
 // cuando la pieza va a todo su largo (Dibujar).
 const ALTO_PANTALLA = 780
@@ -145,6 +145,7 @@ export const EditCanvas = ({
     dibujo = null,
 }) => {
     const { t } = useTranslation()
+    const acercado = useContext(CercaContext)
     // El chip "Color del tema" muestra el color secundario de la paleta.
     const themeColor = invitation?.generals?.colors?.secondary ?? '#FFFFFF'
     const cardRef = useRef(null)
@@ -157,7 +158,7 @@ export const EditCanvas = ({
     const fitLeft = (leftCardPx, width) => {
         const r = cardRef.current?.getBoundingClientRect()
         if (!r) return leftCardPx
-        const scale = r.width / CARD_WIDTH
+        const scale = r.width / cardRef.current.offsetWidth
         const deficit = width + EDGE_GAP - (r.left + leftCardPx * scale)
         return deficit > 0 ? leftCardPx + deficit / scale : leftCardPx
     }
@@ -185,7 +186,7 @@ export const EditCanvas = ({
     const fitsLeft = (leftCardPx, width) => {
         const r = cardRef.current?.getBoundingClientRect()
         if (!r) return true
-        const scale = r.width / CARD_WIDTH
+        const scale = r.width / cardRef.current.offsetWidth
         return r.left + leftCardPx * scale - width - EDGE_GAP >= 0
     }
     // Editor del celular (en callbacks: ref).
@@ -226,7 +227,7 @@ export const EditCanvas = ({
         let bgPlace = null
         if (field === 'background' || field === 'quote_image') {
             const r = cardRef.current?.getBoundingClientRect()
-            const scale = r ? r.width / CARD_WIDTH : 1
+            const scale = r ? r.width / cardRef.current.offsetWidth : 1
             const orderW = orderMounted && !layersTarget && orderSide === 'left' ? 64 : 0
             bgPlace = { side: 'left', left: -8 - orderW / scale }
         }
@@ -351,7 +352,7 @@ export const EditCanvas = ({
     }
     const getScale = () => {
         const r = cardRef.current?.getBoundingClientRect()
-        return r ? r.width / CARD_WIDTH : 1
+        return r ? r.width / cardRef.current.offsetWidth : 1
     }
 
     const toggleChip = (kind, chip, width) => {
@@ -359,7 +360,7 @@ export const EditCanvas = ({
         const r = cardRef.current?.getBoundingClientRect()
         const c = chip.current?.getBoundingClientRect()
         if (!r || !c) return
-        const scale = r.width / CARD_WIDTH
+        const scale = r.width / cardRef.current.offsetWidth
         const left = (c.left - r.left) / scale
         setChipPop({ kind, left: fitLeft(left - 8, width), top: (c.top - r.top) / scale, width: c.width / scale, height: c.height / scale })
     }
@@ -501,7 +502,7 @@ export const EditCanvas = ({
                 style={completa && alturaPieza ? { height: alturaPieza } : undefined}
             >
                 {/* Canción y color del tema son de la portada: solo con ella a la vista (en PDF, la canción siempre). */}
-                {!dibujo && (enPdf || selectedSection === 'cover') && (
+                {!dibujo && !acercado?.cerca && (enPdf || selectedSection === 'cover') && (
                 <div className={styles.chips}>
                     <button
                         ref={songChipRef}
@@ -624,6 +625,11 @@ export const EditCanvas = ({
                         scrollRequest={scrollRequest}
                         dibujo={dibujo ? (pincel ? 'pincel' : 'seleccion') : null}
                         completa={completa ? ALTO_PANTALLA : null}
+                        pantalla={movil ? null : ALTO_PANTALLA}
+                        cerca={acercado?.cerca ?? null}
+                        onCercaZoom={acercado?.onZoom}
+                        onCercaFase={acercado?.onFase}
+                        onTablero={acercado?.onFuera}
                         onAltura={completa ? setAlturaPieza : undefined}
                         onDibujo={dibujo?.onDibujo}
                     />

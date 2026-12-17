@@ -24,6 +24,34 @@
     background-size: 22px 22px, 100% 100%;
 }
 
+/* Pantalla completa (EditorShell `sinHeader`): el header del dashboard sube y
+   el área de trabajo toma su lugar. */
+:global(html) .workspace[data-sin-header] {
+    transition: margin-top 0.36s cubic-bezier(0.32, 0.72, 0, 1), height 0.36s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+:global(html[data-editor-completo]) .workspace[data-sin-header] {
+    margin-top: 0;
+    height: 100dvh;
+    height: var(--alto-visible, 100dvh);
+}
+
+:global(.hd-bar[data-editing]) {
+    transition: transform 0.36s cubic-bezier(0.32, 0.72, 0, 1), visibility 0.36s;
+}
+
+:global(html[data-editor-completo] .hd-bar[data-editing]) {
+    transform: translateY(-100%);
+    visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :global(html) .workspace[data-sin-header],
+    :global(.hd-bar[data-editing]) {
+        transition: none;
+    }
+}
+
 /* Controles del editor (riel, paneles, Capas, dock): en iPad mantener
    presionado para arrastrar seleccionaba el texto de la fila y abría el menú
    de iOS (Copiar, Traducir…). Los campos donde se escribe sí se seleccionan. */
@@ -79,7 +107,11 @@
     transition: opacity 0.25s ease;
 }
 
-.left[data-live] {
+/* "Ver en vivo": todo apagado menos las herramientas con `enVivo` (Diseño en
+   la invitación), que se siguen usando y se ven al momento en la pieza real. */
+.left[data-live] .railButton:not([data-en-vivo]),
+.left[data-live] .railGrupo,
+.left[data-live]:not([data-vivo-activo]) .toolInner {
     opacity: 0.35;
     pointer-events: none;
 }
@@ -341,6 +373,35 @@
     color: #16323d;
 }
 
+.dockZoom {
+    min-width: 46px;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: #29262D;
+}
+
+/* "Listo" de Acercar (el mismo botón que en Dibujar). */
+.dockListo {
+    height: 34px;
+    margin-left: 4px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 99px;
+    background: #29262D;
+    color: #FFFFFF;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* Acercar: sin la leyenda de abajo, la pieza usa todo el alto. */
+.canvasScale[data-cerca] [data-leyenda] {
+    display: none;
+}
+
 .dockMuted {
     color: #787878;
 }
@@ -363,8 +424,11 @@
     cursor: pointer;
 }
 
-.dockText:hover {
-    background: #F5F3F2;
+/* En táctil el :hover se queda pegado después de tocar. */
+@media (hover: hover) {
+    .dockText:hover {
+        background: #F5F3F2;
+    }
 }
 
 .segment {
@@ -818,10 +882,10 @@
     }
 }
 
-/* Tablero con gestos (EditorShell): el fondo no hace scroll ni zoom del
-   navegador; el pellizco y el arrastre los maneja el editor. Dentro de la
-   pieza, su propio scroll sigue igual (su scroller tiene su touch-action). */
-.stage[data-gestos] {
+/* Pantalla táctil (EditorShell): la pieza se queda fija; el fondo no hace
+   scroll ni zoom del navegador. Dentro de la pieza, su propio scroll sigue
+   igual (su scroller tiene su touch-action). */
+.stage[data-fijo] {
     touch-action: none;
 }
 

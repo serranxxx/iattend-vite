@@ -29,6 +29,8 @@ import { PaletaDibujo } from '../../../SideEvents/Workspace/PaletaDibujo'
 import { DibujoBar } from '../../../SideEvents/Workspace/SideBars'
 import { invitationPalette } from './colorUtils'
 import { ElementBar } from './ElementBar'
+import { RecorteBar } from './RecorteBar'
+import { moverCapa } from '../../../Editor/moverCapa'
 import { TextBar } from './TextBar'
 import { ModuleBar } from './ModuleBar'
 import { SeparatorBar } from './SeparatorBar'
@@ -63,13 +65,11 @@ import { addLayerItem, countStickers, MAX_STICKERS, stickerItem, uploadStickers 
 // `grupo`: el riel los agrupa con su etiqueta (EditorShell): Diseño (cómo se
 // ve), Recursos (lo que se agrega) y Gestión (cómo llega y el pase).
 const TOOLS = [
-    { id: 'design', icon: Palette, Panel: DesignPanel, grupo: 'diseno' },
+    { id: 'design', icon: Palette, Panel: DesignPanel, grupo: 'diseno', enVivo: true },
     // Dibujar a mano sobre la pieza, igual que en un Pop (solo escritorio):
     // abre el modo dibujo a pantalla completa; cada trazo es un elemento
     // "Dibujo" de la sección donde empieza (decorations.<sección>).
     { id: 'draw', icon: PenLine, Panel: null, grupo: 'diseno' },
-    // Invitación en PDF: cambia el editor por EditorPdf (BuildPage). docs/invitacion-pdf.md
-    { id: 'pdf', icon: FileText, Panel: PdfToolPanel, grupo: 'diseno' },
     // Solo con la invitación en PDF: botones con link encima del PDF, como
     // stickers (decorations.pdf, kind 'boton'). Pdf/BotonesPanel.jsx.
     { id: 'buttons', icon: MousePointerClick, Panel: BotonesPanel, soloPdf: true, grupo: 'diseno' },
@@ -84,6 +84,10 @@ const TOOLS = [
     { id: 'link', icon: Link2, Panel: LinkPanelInvitacion, grupo: 'gestion' },
     // Simulador del pase de Apple Wallet de los invitados (foto, título, lugar principal).
     { id: 'wallet', icon: Ticket, Panel: WalletPanelInvitacion, grupo: 'gestion' },
+    // Invitación en PDF (docs/invitacion-pdf.md). No es una herramienta más del
+    // diseño: lo reemplaza. Va al final, aparte ("¿Ya tienes diseño?"); con la
+    // invitación ya en PDF es su base y pasa al principio (`herramientas`).
+    { id: 'pdf', icon: FileText, Panel: PdfToolPanel, grupo: 'pdf' },
     { id: 'ai', icon: WandSparkles, Panel: AiTextPanel, hidden: true, parent: 'elements' },
 ]
 
@@ -125,6 +129,8 @@ export const EditorWorkspace = ({
         window.addEventListener('iattend-layer-selection', onSel)
         return () => window.removeEventListener('iattend-layer-selection', onSel)
     }, [])
+    // Entrar o salir de "Ver en vivo" cierra el color que estaba abierto.
+    useEffect(() => { closeColor() }, [live])
     const selectedItem = selectedLayer && !live
         ? (invitation?.decorations?.[selectedLayer.section] ?? []).find((it) => it.id === selectedLayer.id) ?? null
         : null
@@ -141,26 +147,68 @@ export const EditorWorkspace = ({
         }), opts)
         setSaved(false)
     }
+    // Capas del elemento elegido (al frente, subir, bajar, detrás).
+    const listaElegida = invitation?.decorations?.[selectedLayer?.section] ?? []
+    const puedeCapa = (a) => moverCapa(listaElegida, selectedLayer?.id, a) !== listaElegida
+    const cambiarCapa = (a) => {
+        if (!selectedLayer || !puedeCapa(a)) return
+        const { section, id } = selectedLayer
+        setInvitation((prev) => ({ ...prev, decorations: { ...(prev.decorations ?? {}), [section]: moverCapa(prev.decorations?.[section] ?? [], id, a) } }))
+        setSaved(false)
+    }
+    // Recortar la foto elegida: se entra con el botón de su barra o con doble
+    // clic en la pieza (REMOTE_RECORTE); elegir otra cosa termina.
+    const [recorteId, setRecorteId] = useState(null)
+    const recortando = Boolean(selectedItem?.kind === 'sticker' && !selectedItem.locked && recorteId === selectedItem.id)
+    const recortar = (id) => {
+        setRecorteId(id)
+        window.dispatchEvent(new CustomEvent('iattend-host-recorte', { detail: { id } }))
+    }
+    useEffect(() => {
+        const onPieza = (e) => setRecorteId(e.detail?.id ?? null)
+        window.addEventListener('iattend-layer-recorte', onPieza)
+        return () => window.removeEventListener('iattend-layer-recorte', onPieza)
+    }, [])
+    useEffect(() => {
+        if (!recortando) return
+        const onKey = (e) => {
+            if (e.key !== 'Escape' && e.key !== 'Enter') return
+            e.preventDefault()
+            recortar(null)
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+    }, [recortando])
     // ⌘C / ⌘X / ⌘V del elemento elegido (useElementClipboard, el de todos los
     // editores): se pega en el módulo elegido ahora (en la pieza o en Capas).
+    const quitarElegido = () => {
+        const { section, id } = selectedLayer
+        setInvitation((prev) => ({ ...prev, decorations: { ...(prev.decorations ?? {}), [section]: (prev.decorations?.[section] ?? []).filter((it) => it.id !== id) } }))
+        setSaved(false)
+        setSelectedLayer(null)
+    }
+    const pegarEn = (destino, copias) => {
+        setInvitation((prev) => ({ ...prev, decorations: { ...(prev.decorations ?? {}), [destino]: [...(prev.decorations?.[destino] ?? []), ...copias] } }))
+        setSaved(false)
+        // Se elige en la pieza cuando ya llegó con la invitación nueva.
+        setTimeout(() => window.dispatchEvent(new CustomEvent('iattend-host-layer-select', { detail: { section: destino, id: copias[0].id } })), 250)
+    }
+    // Bloquear, duplicar y eliminar, al final de la barra del elemento.
+    const accionesElemento = selectedItem ? {
+        onCandado: () => patchItem({ locked: !selectedItem.locked }),
+        onDuplicar: () => pegarEn(selectedLayer.section, [{ ...copiaDeElemento(selectedItem, true), locked: false }]),
+        onEliminar: () => { quitarElegido(); onCanvasBlur?.() },
+    } : null
     useElementClipboard({
         enabled: !live,
         copy: () => (selectedItem ? { items: [selectedItem], section: selectedLayer.section } : null),
-        cut: () => {
-            const { section, id } = selectedLayer
-            setInvitation((prev) => ({ ...prev, decorations: { ...(prev.decorations ?? {}), [section]: (prev.decorations?.[section] ?? []).filter((it) => it.id !== id) } }))
-            setSaved(false)
-            setSelectedLayer(null)
-        },
+        cut: quitarElegido,
         paste: (clip) => {
             const destino = selectedSection === 'cover' || BLOCKS.has(selectedSection) ? selectedSection : clip.section
             if (!destino) return
             // Un PNG de un Pop no trae `kind`: en la invitación es un sticker.
             const copias = clip.items.map((it, i) => ({ kind: 'sticker', ...copiaDeElemento(it, destino === clip.section, i) }))
-            setInvitation((prev) => ({ ...prev, decorations: { ...(prev.decorations ?? {}), [destino]: [...(prev.decorations?.[destino] ?? []), ...copias] } }))
-            setSaved(false)
-            // Se elige en la pieza cuando ya llegó con la invitación nueva.
-            setTimeout(() => window.dispatchEvent(new CustomEvent('iattend-host-layer-select', { detail: { section: destino, id: copias[0].id } })), 250)
+            pegarEn(destino, copias)
         },
     })
 
@@ -231,7 +279,10 @@ export const EditorWorkspace = ({
     // Herramientas del riel: Botones solo con la invitación en PDF; Pase
     // digital no va en Paperless (ese plan no tiene pases para los invitados).
     const sinPase = plan === 'paperless'
-    const herramientas = TOOLS.filter((x) => (!x.soloPdf || enPdf) && !(sinPase && x.id === 'wallet'))
+    const disponibles = TOOLS.filter((x) => (!x.soloPdf || enPdf) && !(sinPase && x.id === 'wallet'))
+    const herramientas = enPdf
+        ? [{ ...disponibles.find((x) => x.id === 'pdf'), grupo: 'diseno', nombre: 'pdf_activo' }, ...disponibles.filter((x) => x.id !== 'pdf')]
+        : disponibles
     useEffect(() => { if (!enPdf && activeTool === 'buttons') setActiveTool('elements') }, [enPdf, activeTool])
     useEffect(() => { if (sinPase && activeTool === 'wallet') setActiveTool('elements') }, [sinPase, activeTool])
     const seccionPieza = enPdf ? (pdfElegido ? SECCION_PDF : null) : selectedSection
@@ -593,6 +644,7 @@ export const EditorWorkspace = ({
         : muestrario ? <ModoAvanzadoBar onSalir={() => abrirEstilo(false)} />
         : modoDibujo ? <DibujoBar trazos={trazos.length} onBorrarTodo={borrarTodo} onListo={() => setToolOpen(false)} />
         : barraPdf ? (pdfElegido ? <PdfBar invitation={invitation} invitationID={invitationID} setInvitation={setInvitation} setSaved={setSaved} /> : null)
+        : recortando && !modoDibujo ? <RecorteBar item={selectedItem} onPatch={patchItem} onListo={() => recortar(null)} />
         : elementoConBarra ? (
         <ElementBar
             item={elementoConBarra}
@@ -600,6 +652,10 @@ export const EditorWorkspace = ({
             onPatch={patchItem}
             onPickColor={pickColor}
             colorOpen={colorPop ? colorField : null}
+            onCapa={cambiarCapa}
+            puedeCapa={puedeCapa}
+            acciones={accionesElemento}
+            onRecortar={elementoConBarra.kind === 'sticker' ? () => recortar(elementoConBarra.id) : null}
         />
         ) : ts ? (
         <TextBar
@@ -735,12 +791,12 @@ export const EditorWorkspace = ({
     }
 
     // El color de las barras se abre en el panel lateral (el del pincel, flotando).
-    const panelColor = usePanelColor({ colorPop: live || movil ? null : colorPop, closeColor, target: colorTarget, palette: invitationPalette(invitation) })
+    const panelColor = usePanelColor({ colorPop: (live && activeTool !== 'design') || movil ? null : colorPop, closeColor, target: colorTarget, palette: invitationPalette(invitation) })
 
     if (movil) {
         return (
             <EditorMovilShell
-                tools={herramientas.filter((x) => x.id !== 'draw').map((x) => ({ ...x, title: t(`build_editor.tool_${x.id}`) }))}
+                tools={herramientas.filter((x) => x.id !== 'draw').map((x) => ({ ...x, title: t(`build_editor.tool_${x.nombre ?? x.id}`) }))}
                 // Diseño a media pantalla (la pieza se ve arriba); Elementos,
                 // Fotos, Subidos y Lia a pantalla completa; el pase en modal.
                 modos={{ design: 0.5, elements: 1, photos: 1, uploads: 1, ai: 1, wallet: 'modal', link: 'modal', info: 1, pdf: 'modal', buttons: 0.5 }}
@@ -806,7 +862,7 @@ export const EditorWorkspace = ({
                 // Con los Controles del invitado abiertos, el panel Diseño se llama así.
                 x.id === 'design' && enPdf && estiloAbierto
                     ? { ...x, icon: SlidersHorizontal, title: t('pdf_estilo.titulo'), hint: t('pdf_estilo.sub_auto'), grupoTitulo: t('build_editor.grupo_diseno') }
-                    : { ...x, title: t(`build_editor.tool_${x.id}`), hint: t(`build_editor.tool_${x.id}_hint`), grupoTitulo: x.grupo ? t(`build_editor.grupo_${x.grupo}`) : undefined }
+                    : { ...x, title: t(`build_editor.tool_${x.nombre ?? x.id}`), hint: t(`build_editor.tool_${x.nombre ?? x.id}_hint`), grupoTitulo: x.grupo ? t(`build_editor.grupo_${x.grupo}`) : undefined }
             ))}
             activeTool={activeTool}
             toolOpen={toolOpen}
@@ -816,6 +872,8 @@ export const EditorWorkspace = ({
             renderTool={renderTool}
             card={muestrario ? tamMuestrario() : { w: 390, h: 780 }}
             ajustar={muestrario}
+            acercable
+            sinHeader
             live={live}
             setLive={setLive}
             device={device}

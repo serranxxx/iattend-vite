@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Modal, Popover } from 'antd'
-import { Ban, Check, ChevronDown, ChevronRight, Lightbulb, Search } from 'lucide-react'
+import { Ban, Check, ChevronDown, ChevronRight, Lightbulb, RotateCcw, Search } from 'lucide-react'
 import { useTextures } from '../../../../context/TexturesContext'
 import { colorCollection } from '../../../../helpers/services/colorPalette'
 import { useAppSetting } from '../../../../hooks/useAppSetting'
 import { ColoresIOS } from '../../../Editor/ColoresIOS'
+import { Deslizador } from '../../../Editor/Deslizador'
 import { EstiloAvanzado } from '../../Pdf/EstiloAvanzado'
 import { esPdf } from '../../Pdf/pdfInvitacion'
 import { congelarPaleta, seguirPaleta, tieneAvanzado, tienePaletaPropia } from '../../Pdf/estiloPdf'
@@ -297,6 +298,42 @@ const SUGGESTED = 6
 // Texturas a la vista: 2 filas de 4 ("Sin textura" + 7), handoff "Panel Diseño organizado".
 const PAPERS = 7
 
+// Espacio entre módulos (generals.module_gap, px de la pieza). Sin valor, los 44
+// de siempre. Un arrastre = un paso de deshacer.
+const ESPACIO_BASE = 44
+const ESPACIO_MAX = 160
+const EspacioModulos = ({ valor, setInvitation, setSaved }) => {
+    const { t } = useTranslation()
+    const arrastrando = useRef(false)
+    const poner = (v, opts) => patchGenerals(setInvitation, setSaved, () => ({ module_gap: v }), opts)
+    const actual = valor ?? ESPACIO_BASE
+    return (
+        <div className={styles.dpBloque}>
+            <div className={styles.dpCabeza}>
+                <span className={styles.dpTitulo}>4 · {t('build_editor.design_gap')}</span>
+                <span className={styles.dpDato}>{actual === ESPACIO_BASE ? t('build_editor.design_gap_default') : `${actual} px`}</span>
+            </div>
+            <div className={styles.dpEspacio}>
+                <Deslizador
+                    aria-label={t('build_editor.design_gap')}
+                    min={0}
+                    max={ESPACIO_MAX}
+                    step={2}
+                    value={actual}
+                    onChange={(v) => {
+                        poner(v, { snapshot: !arrastrando.current })
+                        arrastrando.current = true
+                    }}
+                    onChangeComplete={() => { arrastrando.current = false }}
+                />
+                <button type="button" className={styles.dpEspacioReset} disabled={actual === ESPACIO_BASE} title={t('build_editor.design_gap_reset')} aria-label={t('build_editor.design_gap_reset')} onClick={() => poner(null)}>
+                    <RotateCcw size={17} />
+                </button>
+            </div>
+        </div>
+    )
+}
+
 export const DesignPanel = ({ invitation, setInvitation, setSaved, movil, plan, onPickColor, colorAbierto, estiloAbierto, onEstiloAbierto, estiloTab, onEstiloTab, estiloFila, onEstiloFila }) => {
     const { t } = useTranslation()
     const { textures, loading } = useTextures()
@@ -505,6 +542,9 @@ export const DesignPanel = ({ invitation, setInvitation, setSaved, movil, plan, 
                 </div>
                 {textures.length > PAPERS && verTodas(allPapers, setAllPapers)}
             </div>
+
+            {/* 4 · Espacio entre módulos (un PDF no tiene módulos) */}
+            {!esPdf(invitation) && <EspacioModulos valor={generals.module_gap} setInvitation={setInvitation} setSaved={setSaved} />}
 
             {/* 4 · Dock y secciones: la Personalización avanzada (solo PDF,
                 escritorio) en un bloque propio. */}

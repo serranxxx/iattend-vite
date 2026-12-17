@@ -360,7 +360,7 @@ export const EditorMovil = ({
     const panel = drawer === 'design' ? <DesignPanel current={current} setBody={setBody} esPop={esPop} movil />
         : drawer === 'elements' ? <ElementsPanel invitation={invitacionElementos} onElegir={elegirElemento} />
             // Una foto de Ideas entra más grande que un PNG (como en escritorio).
-            : drawer === 'photos' ? <PhotosPanel selectedSection="cover" onUse={(url) => elegirElemento({ ...stickerItem(url), w: 60 })} banner={t(esPop ? 'side_events.ws_photos_banner_pop' : 'side_events.ws_photos_banner')} />
+            : drawer === 'photos' ? <PhotosPanel movil selectedSection="cover" onUse={(url) => elegirElemento({ ...stickerItem(url), w: 60 })} banner={t(esPop ? 'side_events.ws_photos_banner_pop' : 'side_events.ws_photos_banner')} />
                 : drawer === 'sponsors' ? <PatrocinadoresPanel body={body} actualizar={updateSponsors} carpeta={carpeta} abierto />
                 : drawer === 'acceso' ? <AccesoPanel body={body} setBody={setBodyAcceso} acceso={current?.acceso} actualizarAcceso={updateAcceso} popId={current?.id} />
                 : drawer === 'uploads' ? (

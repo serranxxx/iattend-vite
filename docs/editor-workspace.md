@@ -73,7 +73,8 @@ sin guardar.
 Elementos sueltos encima de cada sección: `invitation.decorations[sección]`
 (llave = `cover`, `greeting`, `family`, `quote`, … igual que las zonas),
 lista de `{ id, kind: sticker|icon|text|line, url|icon|text, variant, color,
-x, y, w, rot, opacity }`. x / y = centro y w = ancho, en % de la sección.
+x, y, w, rot, opacity }`. x / y = centro y w = ancho, en % del **ancho** de la sección (ver
+"Posición exacta" en `docs/entorno-edicion.md`).
 `color: null` = color de textos del tema.
 
 - **iattend-events** `components/Invitation/SectionLayer/`: la capa. El
@@ -209,7 +210,7 @@ separadores sueltos se llaman "Decoraciones".
 
 **Capas, esquinas y estirado.** Cada elemento tiene plano (`z`: delante, el de
 siempre, o `"back"` = detrás del contenido del bloque) y orden dentro del
-plano (orden de la lista). Menú "Capas" de la barra: Al frente · Subir · Bajar
+plano (orden de la lista). Menú "Capas" de la barra de arriba (`ElementBar`): Al frente · Subir · Bajar
 · Detrás del contenido. La capa de elementos va ANTES del módulo en el DOM y
 sin z-index propio: `.clipBack` (z 0) queda bajo el contenido posicionado y
 bajo la textura general; `.clip` (z 10) encima. Cuadrado y rectángulo son una
