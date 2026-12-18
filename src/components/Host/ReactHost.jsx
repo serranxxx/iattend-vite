@@ -234,6 +234,14 @@ export default function ReactHost({
       if (ev.data?.type === "REMOTE_RECORTE") {
         window.dispatchEvent(new CustomEvent("iattend-layer-recorte", { detail: ev.data.payload ?? null }));
       }
+      // Encuadre de una foto (Editor/encuadre.js): gesto en la pieza → { path, src, e, inicio };
+      // ENCUADRE_FIN = Listo, Enter o tocar fuera ({ cancelar: true } = Esc).
+      if (ev.data?.type === "REMOTE_ENCUADRE") {
+        window.dispatchEvent(new CustomEvent("iattend-encuadre", { detail: ev.data.payload ?? null }));
+      }
+      if (ev.data?.type === "REMOTE_ENCUADRE_FIN") {
+        window.dispatchEvent(new CustomEvent("iattend-encuadre-fin", { detail: ev.data.payload ?? null }));
+      }
       // ⌘S / Ctrl+S con el foco dentro de la pieza: guarda BuildPage.
       if (ev.data?.type === "REMOTE_GUARDAR") {
         window.dispatchEvent(new CustomEvent("iattend-guardar"));
@@ -314,6 +322,9 @@ export default function ReactHost({
     // Recortar la foto elegida ({ id } o null = terminar).
     const onRecorte = (e) => post("HOST_RECORTE", e.detail);
     window.addEventListener("iattend-host-recorte", onRecorte);
+    // Encuadrar una foto ({ path, src } o null = terminar).
+    const onEncuadre = (e) => post("HOST_ENCUADRE", e.detail);
+    window.addEventListener("iattend-host-encuadre", onEncuadre);
     window.addEventListener("iattend-layer-hover", onHover);
     window.addEventListener("iattend-layer-drop", onDrop);
     window.addEventListener("iattend-layer-add", onAdd);
@@ -323,6 +334,7 @@ export default function ReactHost({
       window.removeEventListener("iattend-layer-add", onAdd);
       window.removeEventListener("iattend-host-layer-select", onPick);
       window.removeEventListener("iattend-host-recorte", onRecorte);
+      window.removeEventListener("iattend-host-encuadre", onEncuadre);
       window.removeEventListener("iattend-host-dibujo", onTrazo);
     };
   }, [editMode, targetOrigin]);

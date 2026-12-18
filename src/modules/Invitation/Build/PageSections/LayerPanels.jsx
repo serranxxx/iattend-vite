@@ -14,6 +14,7 @@ import { iconsItinerary } from '../../../../helpers/services/menuIcons'
 import { coincide, esNueva, useEditorCatalog } from './useEditorCatalog'
 import { LiveSlider } from './barControls'
 import { esUrlDeVector, estiloVector, useVector, VECTOR_BASE } from '../../../Editor/vector'
+import { FIGURAS, figuraSvg, itemFigura } from '../../../Editor/figuras'
 import base from './ToolPanels.module.css'
 import styles from './LayerPanels.module.css'
 
@@ -46,7 +47,7 @@ const TEXT_CARDS = [
 ]
 
 // Cuántos se asoman en la vista "Todo" por tipo de categoría.
-const PREVIEW = { icon: 10, shape: 5, image: 3, line: 4, separator: 2, vector: 6 }
+const PREVIEW = { icon: 10, shape: 5, image: 3, line: 4, separator: 2, vector: 6, figura: 6 }
 
 // Categoría Vectores: celdas grandes (3 por fila) con el SVG en línea y un
 // trazo fijo legible; con máscara, a ese tamaño, la línea casi no se veía.
@@ -67,6 +68,13 @@ const VectorThumb = ({ url }) => {
 }
 
 // Categorías que viven en código (no en el catálogo): líneas y separadores.
+// Figuras (handoff "Figuras para invitación", Editor/figuras.js): placas,
+// etiquetas, sobres, sello, papel, boleto y tres con foto. Solo la invitación
+// las pinta (SectionLayer de events): `conFiguras`.
+const CAT_FIGURAS = {
+    id: 'figuras', slug: 'figuras', kind: 'figura', labelKey: 'figuras.categoria',
+    assets: FIGURAS.map((f) => ({ id: f.id, name: f.es, name_en: f.en, fig: f.id, tags: ['figura', 'figure', 'vector', 'placa', 'etiqueta', 'marco', 'frame', f.es.toLowerCase(), f.en.toLowerCase()] })),
+}
 const CODE_CATEGORIES = [
     { id: 'lineas', slug: 'lineas', kind: 'line', labelKey: 'build_editor.el_lines', assets: LINE_VARIANTS.map((v) => ({ id: v, name: v, variant: v, tags: ['linea', 'line'] })) },
     { id: 'separadores', slug: 'separadores', kind: 'separator', labelKey: 'build_editor.el_separators', assets: SEPARATORS.map((n) => ({ id: String(n), name: String(n), variant: String(n), tags: ['separador', 'separator', 'adorno', 'ornament', 'decoracion'] })) },
@@ -86,7 +94,7 @@ const CODE_CATEGORIES = [
 // ruta de la imagen); textos, líneas y separadores no aplican (se atenúan).
 // `onElegir(item)` (editor del celular): tocar un elemento lo agrega (sin
 // arrastrar a la pieza, que en el celular queda tapada por el panel).
-export const ElementsPanel = ({ invitation, setInvitation, setSaved, iconRequest, clearIconRequest, onOpenTool, onElegir }) => {
+export const ElementsPanel = ({ invitation, setInvitation, setSaved, iconRequest, clearIconRequest, onOpenTool, onElegir, conFiguras = false }) => {
     // Eligiendo el ícono de un momento (iconRequest), tocar pone el ícono (onTap) en vez de agregar.
     const arrastrar = (e, item, opts) => (onElegir
         ? tocarParaAgregar(e, () => (iconRequest && opts?.onTap ? opts.onTap() : onElegir(item)))
@@ -144,8 +152,13 @@ export const ElementsPanel = ({ invitation, setInvitation, setSaved, iconRequest
     // del momento.
     const itAssets = iconsItinerary.map((ic) => ({ id: `it-${ic.index}`, name: `it-${ic.index}`, tags: ['itinerario', 'itinerary'], it: ic }))
     const firstIcons = catalog.elements.findIndex((c) => c.kind === 'icon')
+    // Figuras justo después de Vectores (o al final del catálogo).
+    const delCatalogo = catalog.elements.map((c, i) => (i === firstIcons ? { ...c, assets: [...c.assets, ...itAssets] } : c))
+    const trasVectores = delCatalogo.findIndex(esVectores) + 1 || delCatalogo.length
     const categories = [
-        ...catalog.elements.map((c, i) => (i === firstIcons ? { ...c, assets: [...c.assets, ...itAssets] } : c)),
+        ...delCatalogo.slice(0, trasVectores),
+        ...(conFiguras ? [CAT_FIGURAS] : []),
+        ...delCatalogo.slice(trasVectores),
         ...CODE_CATEGORIES,
     ]
     // Entrando desde el ícono de un momento: directo a Íconos, arriba.
@@ -174,6 +187,19 @@ export const ElementsPanel = ({ invitation, setInvitation, setSaved, iconRequest
             return (
                 <div key={asset.id} className={`${styles.lineCell} ${styles.sepCell}`} {...off} onPointerDown={(e) => arrastrar(e, { kind: 'separator', variant: asset.variant, w: 60, rot: 0, opacity: 1 })}>
                     <Separador MainColor={accent} value={Number(asset.variant)} />
+                </div>
+            )
+        }
+        if (cat.kind === 'figura') {
+            return (
+                <div
+                    key={asset.id}
+                    className={`${styles.artCell} ${styles.figuraCell}`}
+                    title={en ? asset.name_en : asset.name}
+                    {...off}
+                    onPointerDown={(e) => arrastrar(e, itemFigura(asset.fig))}
+                >
+                    <FiguraMuestra fig={asset.fig} />
                 </div>
             )
         }
@@ -253,7 +279,7 @@ export const ElementsPanel = ({ invitation, setInvitation, setSaved, iconRequest
         )
     }
     const grid = (cat, assets) => (
-        <div className={cat.kind === 'image' || esVectores(cat) ? styles.artGrid : cat.kind === 'line' || cat.kind === 'separator' ? styles.lineGrid : styles.iconGrid5}>
+        <div className={cat.kind === 'image' || cat.kind === 'figura' || esVectores(cat) ? styles.artGrid : cat.kind === 'line' || cat.kind === 'separator' ? styles.lineGrid : styles.iconGrid5}>
             {assets.map((a) => cell(cat, a))}
         </div>
     )
@@ -484,4 +510,10 @@ export const StickersPanel = ({ invitation, invitationID }) => {
             </div>
         </>
     )
+}
+
+// Miniatura de una figura del panel (el mismo SVG de la pieza, con sus valores de inicio).
+const FiguraMuestra = ({ fig }) => {
+    const html = useMemo(() => figuraSvg(itemFigura(fig), { uid: `muestra-${fig}`, edicion: true }), [fig])
+    return <span className={styles.figuraMuestra} dangerouslySetInnerHTML={{ __html: html }} />
 }

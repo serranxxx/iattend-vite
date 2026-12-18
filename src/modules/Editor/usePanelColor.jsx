@@ -29,7 +29,8 @@ export const usePanelColor = ({ colorPop, closeColor, target, palette }) => {
             <ColoresIOS
                 value={target.value}
                 onChange={(c, o) => target.onPick(c, o)}
-                paleta={palette ?? []}
+                // `target.paleta`: sugerencias propias (las figuras); si no, la de la invitación.
+                paleta={target.paleta ?? palette ?? []}
                 sinColor={Boolean(target.allowNone)}
                 cabeza={false}
                 // Con opacidad si el objetivo la maneja (p. ej. Edición avanzada del PDF).

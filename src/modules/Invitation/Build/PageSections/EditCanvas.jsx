@@ -129,6 +129,8 @@ export const EditCanvas = ({
     // dresscode: en vez de su popover, una barra. Recibe el campo
     // ("moment_address:2", "dress_colors") o null.
     onFieldBar,
+    // Recortando una foto (EncuadreBar): tocar la pieza no suelta su barra.
+    retener = false,
     // Editor de escritorio: el orden de los módulos va como panel "Capas"
     // (siempre visible) en este nodo, no como columna junto a la pieza.
     layersTarget,
@@ -191,6 +193,8 @@ export const EditCanvas = ({
     }
     // Editor del celular (en callbacks: ref).
     const movilRef = useRef(movil)
+    const retenerRef = useRef(retener)
+    useEffect(() => { retenerRef.current = retener }, [retener])
     useEffect(() => { movilRef.current = movil }, [movil])
     const onFieldTool = (field, rect, section = 'cover') => {
         // La cartera avisa qué tarjeta abrió (sin alternar) y cuándo la cierra.
@@ -260,6 +264,7 @@ export const EditCanvas = ({
     // después no debe volver a abrirlo: ese toque lo cierra (como antes).
     const lastClosed = useRef(null)
     const onPiecePointerDown = () => {
+        if (retenerRef.current) return
         setTool((prev) => {
             // La tarjeta de regalos abierta sigue mientras la cartera no la cierre
             // (manda "gift_card_close"): se toca para escribir sus campos.

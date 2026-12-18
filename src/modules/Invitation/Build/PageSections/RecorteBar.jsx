@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Popover } from 'antd'
-import { ChevronDown, RotateCcw } from 'lucide-react'
+import { Crop, RotateCcw } from 'lucide-react'
 import { Deslizador } from '../../../Editor/Deslizador'
 import { parcheProporcion, parcheSinRecorte, parcheZoom, PROPORCIONES, proporcionDe, recorteDe, ZOOM_MAX } from '../../../Editor/recorte'
 import styles from './ElementBar.module.css'
+import { AquiEstas, Desliza } from './barraAjustes'
+import { useAnchoSuave } from './useAnchoSuave'
 
-// Recortar la foto elegida: proporción del marco y zoom. La foto se mueve y el
+// Recortar la foto elegida: proporciones a la vista y zoom en la barra. La foto se mueve y el
 // marco se estira en la pieza (iattend-events, SectionLayer). Reemplaza a la
 // barra del elemento hasta "Listo".
 
@@ -32,43 +33,32 @@ export const RecorteBar = ({ item, onPatch, onListo }) => {
     const { t } = useTranslation()
     const nar = useProporcionOriginal(item.url)
     const arrastrando = useRef(false)
-    const [abierto, setAbierto] = useState(false)
+    const barraRef = useAnchoSuave('recorte')
     const crop = recorteDe(item, nar ?? 1)
     const activa = nar ? proporcionDe(crop, nar) : null
     return (
-        <div className={styles.bar} data-edit-keep data-text-bar>
-            <Popover
-                open={abierto}
-                onOpenChange={setAbierto}
-                trigger="click"
-                placement="bottom"
-                arrow={false}
-                content={(
-                    <div className={styles.recorteProporciones} role="radiogroup" aria-label={t('build_editor.crop_ratio')} data-text-bar data-edit-keep>
-                        {PROPORCIONES.map((p) => (
-                            <button
-                                key={p.id}
-                                type="button"
-                                role="radio"
-                                aria-checked={activa === p.id}
-                                className={styles.recorteBtn}
-                                data-on={activa === p.id || undefined}
-                                onClick={() => onPatch(parcheProporcion(item, nar, p.ar))}
-                            >
-                                <Muestra ar={p.ar ?? nar ?? 1} />
-                                {p.ar ? p.id : t('build_editor.crop_original')}
-                            </button>
-                        ))}
-                    </div>
-                )}
-            >
-                <button type="button" className={styles.textBtn} data-on={abierto || undefined} disabled={!nar} title={t('build_editor.crop_ratio')}>
-                    <Muestra ar={crop.ar} />
-                    {activa && activa !== 'original' ? activa : t(activa ? 'build_editor.crop_original' : 'build_editor.crop_free')}
-                    <ChevronDown size={15} />
-                </button>
-            </Popover>
+        <div ref={barraRef} className={`${styles.bar} ${styles.barAjuste}`} data-edit-keep data-text-bar>
+            <AquiEstas><Crop size={18} /></AquiEstas>
+            {/* Las proporciones a la vista (se recorren de lado si no caben). */}
+            <Desliza>
+                {PROPORCIONES.map((p) => (
+                    <button
+                        key={p.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={activa === p.id}
+                        className={styles.textBtn}
+                        data-on={activa === p.id || undefined}
+                        disabled={!nar}
+                        onClick={() => onPatch(parcheProporcion(item, nar, p.ar))}
+                    >
+                        <Muestra ar={p.ar ?? nar ?? 1} />
+                        {p.ar ? p.id : t('build_editor.crop_original')}
+                    </button>
+                ))}
+            </Desliza>
             <span className={styles.divider} />
+            <span className={styles.miniLabel}>{t('build_editor.crop_zoom_corto')}</span>
             <Deslizador
                 className={styles.recorteZoom}
                 aria-label={t('build_editor.crop_zoom')}

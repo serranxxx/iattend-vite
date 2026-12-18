@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ImagePlus, Trash2 } from 'lucide-react'
 import { SortableThumbs } from './SortableThumbs'
+import { BotonMezcla, BotonRecortar } from './EncuadreBar'
 import { DressStyleButton } from './DressStylePicker'
 import styles from './ElementBar.module.css'
 
@@ -10,7 +11,7 @@ import styles from './ElementBar.module.css'
 // al panel DressImages que flotaba sobre las imágenes: "+ Imagen" (panel
 // "Imágenes" del riel), miniaturas en fila que se arrastran para ordenar
 // y el bote quita la elegida.
-export const ImagesBar = ({ module, invitation, setInvitation, setSaved, onPickImage }) => {
+export const ImagesBar = ({ module, invitation, setInvitation, setSaved, onPickImage, onEncuadrar }) => {
     const { t } = useTranslation()
     const images = invitation?.[module]?.dev ?? []
     const [selected, setSelected] = useState(null)
@@ -58,6 +59,9 @@ export const ImagesBar = ({ module, invitation, setInvitation, setSaved, onPickI
             >
                 <Trash2 size={18} />
             </button>
+            {/* Recortar la elegida: zoom y encuadre, sin cambiar su forma. */}
+            <BotonRecortar path={`${module}.frames`} src={hasSelected ? images[selected] : images.length === 1 ? images[0] : null} onEncuadrar={onEncuadrar} />
+            <BotonMezcla path={`${module}.frames`} src={hasSelected ? images[selected] : images.length === 1 ? images[0] : null} invitation={invitation} setInvitation={setInvitation} setSaved={setSaved} />
         </div>
     )
 }

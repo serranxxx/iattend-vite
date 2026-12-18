@@ -116,7 +116,9 @@ export const ModuleLayers = ({
             onSelect: () => runPart(section, p.act),
         })),
     })
-    const segments = (section) => [plane(section, false), fixed(section, PARTS[section] ?? []), plane(section, true), fixed(section, BOTTOM(section))]
+    // Al final, los elementos del espacio en blanco del módulo (decorations.espacio_<sección>).
+    const segments = (section) => [plane(section, false), fixed(section, PARTS[section] ?? []), plane(section, true), fixed(section, BOTTOM(section)),
+        ...(section === 'cover' ? [] : [plane(`espacio_${section}`, false), plane(`espacio_${section}`, true)])]
         .filter((s) => s.rows.length)
 
     const groups = [

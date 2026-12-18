@@ -14,6 +14,7 @@ import { DesignPanel } from './ToolPanels'
 import { PhotosPanel } from './PhotosPanel'
 import { UploadsPanel } from './UploadsPanel'
 import { ElementsPanel } from './LayerPanels'
+import { SUGERIDOS, SUGERIDOS_PAPEL, ajustesDe } from '../../../Editor/figuras'
 import { AiTextPanel } from './AiTextPanel'
 import { WalletPanelInvitacion } from './WalletPanelInvitacion'
 import { LinkPanelInvitacion } from './LinkPanelInvitacion'
@@ -30,10 +31,13 @@ import { DibujoBar } from '../../../SideEvents/Workspace/SideBars'
 import { invitationPalette } from './colorUtils'
 import { ElementBar } from './ElementBar'
 import { RecorteBar } from './RecorteBar'
+import { EncuadreBar } from './EncuadreBar'
+import { conEncuadre, leerRuta } from '../../../Editor/encuadre'
 import { moverCapa } from '../../../Editor/moverCapa'
 import { TextBar } from './TextBar'
 import { ModuleBar } from './ModuleBar'
 import { SeparatorBar } from './SeparatorBar'
+import { EspacioBar } from './EspacioBar'
 import { MomentBar } from './MomentBar'
 import { PaletteBar } from './PaletteBar'
 import { ImagesBar } from './ImagesBar'
@@ -179,6 +183,61 @@ export const EditorWorkspace = ({
         window.addEventListener('keydown', onKey)
         return () => window.removeEventListener('keydown', onKey)
     }, [recortando])
+    // Recortar una foto de la invitación que no cambia de forma (separador,
+    // Cita, fondo, dresscode, galería, momento, destino, portada): { path, src }.
+    // La pieza pone los gestos (EncuadreActivo de events) y manda cada cambio;
+    // aquí se guarda en `frames` (Editor/encuadre.js). Listo, Enter o tocar
+    // fuera guardan; Esc cancela (regresa el encuadre con que se abrió).
+    const [encuadre, setEncuadre] = useState(null)
+    const encuadreInicial = useRef(null)
+    const encuadrar = (obj) => {
+        if (obj) encuadreInicial.current = { ...obj, e: leerRuta(invitation, obj.path)?.[obj.src] ?? null }
+        setEncuadre(obj)
+        window.dispatchEvent(new CustomEvent('iattend-host-encuadre', { detail: obj }))
+    }
+    const cancelarEncuadre = () => {
+        const ini = encuadreInicial.current
+        if (ini) {
+            const e = ini.e && { z: ini.e.z ?? 1, x: ini.e.x ?? 50, y: ini.e.y ?? 50 }
+            setInvitation((prev) => (JSON.stringify(leerRuta(prev, ini.path)?.[ini.src] ?? null) === JSON.stringify(ini.e) ? prev : conEncuadre(prev, ini.path, ini.src, e)), { snapshot: true })
+        }
+        encuadrar(null)
+    }
+    const cancelarRef = useRef(cancelarEncuadre)
+    useEffect(() => { cancelarRef.current = cancelarEncuadre })
+    const cambiarEncuadre = (e, inicio) => {
+        if (!encuadre) return
+        setInvitation((prev) => conEncuadre(prev, encuadre.path, encuadre.src, e), { snapshot: inicio !== false })
+        setSaved(false)
+    }
+    useEffect(() => {
+        const onCambio = (ev) => {
+            const d = ev.detail
+            if (!d?.path || !d?.src) return
+            setInvitation((prev) => conEncuadre(prev, d.path, d.src, d.e), { snapshot: Boolean(d.inicio) })
+            setSaved(false)
+        }
+        const onFin = (ev) => (ev.detail?.cancelar ? cancelarRef.current() : encuadrar(null))
+        window.addEventListener('iattend-encuadre', onCambio)
+        window.addEventListener('iattend-encuadre-fin', onFin)
+        return () => {
+            window.removeEventListener('iattend-encuadre', onCambio)
+            window.removeEventListener('iattend-encuadre-fin', onFin)
+        }
+    }, [])
+    // Ver en vivo, elegir otra cosa o soltar la selección terminan.
+    useEffect(() => { if (encuadre) encuadrar(null) }, [live, selectedSection, selectedField, deselectSignal])
+    useEffect(() => {
+        if (!encuadre) return
+        const onKey = (e) => {
+            if (e.key !== 'Escape' && e.key !== 'Enter') return
+            e.preventDefault()
+            if (e.key === 'Escape') cancelarEncuadre()
+            else encuadrar(null)
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+    }, [encuadre])
     // ⌘C / ⌘X / ⌘V del elemento elegido (useElementClipboard, el de todos los
     // editores): se pega en el módulo elegido ahora (en la pieza o en Capas).
     const quitarElegido = () => {
@@ -559,8 +618,20 @@ export const EditorWorkspace = ({
             ? (() => {
                 // Botón (PDF): fondo, texto y borde, cada uno con su color.
                 const boton = selectedItem.kind === 'boton'
+                const figura = selectedItem.kind === 'figura'
                 const field = colorField === 'stroke' && (selectedItem.kind === 'shape' || boton) ? 'stroke'
-                    : colorField === 'bg' && boton ? 'bg' : 'color'
+                    : colorField === 'bg' && boton ? 'bg'
+                    : figura && (colorField === 'line' || colorField === 'colorSello') ? colorField : 'color'
+                if (figura) {
+                    const aj = ajustesDe(selectedItem)
+                    return {
+                        label: t(field === 'line' ? 'figuras.linea' : field === 'colorSello' ? 'figuras.color_sello' : 'build_menu.color'),
+                        value: aj[field],
+                        allowNone: false,
+                        paleta: field === 'color' ? (aj.f.papel ? SUGERIDOS_PAPEL : SUGERIDOS) : undefined,
+                        onPick: (c, o) => patchItem({ [field]: c }, o),
+                    }
+                }
                 return {
                     label: t(field === 'stroke' ? (boton ? 'build_editor.btn_border_color' : 'build_editor.eb_stroke_color')
                         : field === 'bg' ? 'build_editor.btn_bg_color'
@@ -635,6 +706,8 @@ export const EditorWorkspace = ({
     // Barra contextual de lo elegido (una a la vez). Prioridad: elemento >
     // texto > campo (momento, paleta, fecha…) > separador > fondo del bloque.
     // Un trazo (Dibujar) solo se edita dentro de Dibujar: fuera, sin su barra.
+    // Espacio en blanco elegido (zona `espacio_<sección>` de la pieza): su alto.
+    const espacioTarget = !enPdf && typeof selectedSection === 'string' && selectedSection.startsWith('espacio_') ? selectedSection.slice(8) : null
     const elementoConBarra = selectedItem && !(selectedItem.kind === 'dibujo' && !modoDibujo) ? selectedItem : null
     // En PDF: un elemento elegido lleva su barra (ElementBar); si no, la del PDF.
     // (y la canción, que se elige con el chip de la pieza, lleva la suya).
@@ -644,6 +717,7 @@ export const EditorWorkspace = ({
         : muestrario ? <ModoAvanzadoBar onSalir={() => abrirEstilo(false)} />
         : modoDibujo ? <DibujoBar trazos={trazos.length} onBorrarTodo={borrarTodo} onListo={() => setToolOpen(false)} />
         : barraPdf ? (pdfElegido ? <PdfBar invitation={invitation} invitationID={invitationID} setInvitation={setInvitation} setSaved={setSaved} /> : null)
+        : encuadre ? <EncuadreBar invitation={invitation} objetivo={encuadre} onCambio={cambiarEncuadre} onListo={() => encuadrar(null)} />
         : recortando && !modoDibujo ? <RecorteBar item={selectedItem} onPatch={patchItem} onListo={() => recortar(null)} />
         : elementoConBarra ? (
         <ElementBar
@@ -656,6 +730,8 @@ export const EditorWorkspace = ({
             puedeCapa={puedeCapa}
             acciones={accionesElemento}
             onRecortar={elementoConBarra.kind === 'sticker' ? () => recortar(elementoConBarra.id) : null}
+            conFundir={elementoConBarra.kind === 'sticker' || elementoConBarra.kind === 'figura' || (elementoConBarra.kind === 'icon' && Boolean(elementoConBarra.vector))}
+            onFotoFigura={elementoConBarra.kind === 'figura' ? () => mediaSider.open({ invitationID, handleImage: (url) => url && patchItem({ foto: url, frame: null }) }) : null}
         />
         ) : ts ? (
         <TextBar
@@ -677,6 +753,7 @@ export const EditorWorkspace = ({
                 setSaved={setSaved}
                 onPickMedia={(req, handleImage) => mediaSider.open({ ...req, invitationID, handleImage })}
                 onPickShadowColor={() => pickColor('cover_shadow')}
+                onEncuadrar={encuadrar}
             />
         ) : fieldBar === 'date' ? (
             <DateBar
@@ -711,6 +788,7 @@ export const EditorWorkspace = ({
                 setInvitation={setInvitation}
                 setSaved={setSaved}
                 onPickImage={(type, handleImage) => mediaSider.open({ type, invitationID, handleImage })}
+                onEncuadrar={encuadrar}
             />
         ) : fieldBar === 'dress_colors' ? (
             <PaletteBar
@@ -747,9 +825,12 @@ export const EditorWorkspace = ({
                 setInvitation={setInvitation}
                 setSaved={setSaved}
                 onPickImage={(handleImage) => mediaSider.open({ invitationID, handleImage })}
+                onEncuadrar={encuadrar}
             />
         )}
         </>
+        ) : espacioTarget ? (
+        <EspacioBar section={espacioTarget} invitation={invitation} setInvitation={setInvitation} setSaved={setSaved} onListo={() => onSelectSection?.(null)} onPickImage={(handleImage) => mediaSider.open({ invitationID, handleImage })} onEncuadrar={encuadrar} />
         ) : separatorTarget ? (
         <SeparatorBar
             section={separatorTarget}
@@ -759,6 +840,7 @@ export const EditorWorkspace = ({
             onPickColor={() => pickColor('separator')}
             colorOpen={Boolean(colorPop) && colorField === 'separator'}
             onPickImage={(handleImage) => mediaSider.open({ invitationID, handleImage })}
+            onEncuadrar={encuadrar}
         />
         ) : moduleTarget ? (
         <ModuleBar
@@ -770,6 +852,7 @@ export const EditorWorkspace = ({
             colorOpen={Boolean(colorPop) && colorField === 'module'}
             onPickImage={(handleImage) => mediaSider.open({ type: moduleTarget === 'quote' ? 'quote' : undefined, invitationID, handleImage })}
             onPickShadowColor={() => pickColor('shadow')}
+            onEncuadrar={encuadrar}
         />
         ) : null
 
@@ -781,7 +864,7 @@ export const EditorWorkspace = ({
     const renderTool = (id) => {
         const item = TOOLS.find((x) => x.id === id)
         return item?.Panel
-            ? <item.Panel onElegir={elegirMovil} movil={movil || undefined} {...(movil && id === 'uploads' ? { draggable: false } : {})} invitation={invitation} invitationID={invitationID} setInvitation={setInvitation} setSaved={setSaved} onSelectSection={onSelectSection} selectedSection={selectedSection} onOpenTool={(next) => { setActiveTool(next); setToolOpen(true) }} activeLang={activeLang} mediaRequest={mediaRequest} clearMedia={() => setMediaRequest(null)} colorTarget={colorTarget} iconRequest={iconRequest}
+            ? <item.Panel onElegir={elegirMovil} movil={movil || undefined} {...(movil && id === 'uploads' ? { draggable: false } : {})} invitation={invitation} invitationID={invitationID} setInvitation={setInvitation} setSaved={setSaved} onSelectSection={onSelectSection} selectedSection={selectedSection} onOpenTool={(next) => { setActiveTool(next); setToolOpen(true) }} activeLang={activeLang} conFiguras mediaRequest={mediaRequest} clearMedia={() => setMediaRequest(null)} colorTarget={colorTarget} iconRequest={iconRequest}
                 plan={plan} onPickColor={movil ? undefined : pickColor} colorAbierto={colorPop ? colorField : null}
                 estiloAbierto={estiloAbierto} onEstiloAbierto={abrirEstilo}
                 estiloTab={tabEstilo} onEstiloTab={elegirTabEstilo} estiloFila={filaEstilo} onEstiloFila={setFilaEstilo} clearIconRequest={() => setIconRequest(null)}
@@ -830,7 +913,7 @@ export const EditorWorkspace = ({
                         onTextTool={setTextTarget}
                         onModuleTool={setToolModule}
                         onSeparatorTool={setSeparatorTarget}
-                        onFieldBar={setFieldBar}
+                        onFieldBar={setFieldBar} retener={Boolean(encuadre)}
                         onDateColor={() => pickColor('date')}
                         onIconTool={openIconPanel}
                         activeText={textField?.path ?? null}
@@ -929,7 +1012,7 @@ export const EditorWorkspace = ({
                     onTextTool={setTextTarget}
                     onModuleTool={setToolModule}
                     onSeparatorTool={setSeparatorTarget}
-                    onFieldBar={setFieldBar}
+                    onFieldBar={setFieldBar} retener={Boolean(encuadre)}
                     layersTarget={layersEl}
                     onDateColor={() => pickColor('date')}
                     onIconTool={openIconPanel}

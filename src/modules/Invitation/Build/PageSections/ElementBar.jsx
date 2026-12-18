@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Input, Popover, Segmented, Select, Switch } from 'antd'
-import { AlignJustify, ArrowDown, ArrowUp, Ban, Blend, BringToFront, CircleAlert, Copy, Link2, RectangleHorizontal, CopyPlus, Crop, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Group, Layers, Lock, LockOpen, Pin, PinOff, RotateCw, Scaling, SendToBack, SquareRoundCorner, Trash2, Ungroup } from 'lucide-react'
+import { AlignJustify, ArrowDown, ImageIcon, SlidersHorizontal, Stamp, ChevronLeft, ChevronRight, Contrast, Droplet, Grip, PencilOff, Square, SquareDashed, SquareSquare, SquareStack, ArrowUp, Ban, Blend, BringToFront, CircleAlert, Copy, Link2, RectangleHorizontal, CopyPlus, Crop, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Group, Layers, Lock, LockOpen, Pin, PinOff, RotateCw, Scaling, SendToBack, SquareRoundCorner, Trash2, Ungroup } from 'lucide-react'
 import { useFonts } from '../../../../context/FontsContext'
+import { useTextures } from '../../../../context/TexturesContext'
 import { fonts as fallbackFonts } from '../../../../helpers/assets/fonts'
 import { LiveSlider } from './barControls'
 import { grosorVisible, parcheCandado, parcheGrosor, useVector } from '../../../Editor/vector'
 import styles from './ElementBar.module.css'
+import { AquiEstas, Btn, Desliza, Esquina, Flecha, Mini, Punto } from './barraAjustes'
+import { useAnchoSuave } from './useAnchoSuave'
+import { ajustesDe } from '../../../Editor/figuras'
 import pincel from '../../../SideEvents/Workspace/AjustesPincel.module.css'
 import { BarraOpacidad, Garabato } from '../../../SideEvents/Workspace/AjustesPincel'
 import { AR_TRANSPARENTE, ESTILOS_BOTON, GROSORES_BORDE, destinoBoton, esCopiar, esTransparente, estiloBoton, estiloMuestra, linkDeBoton } from '../../Pdf/botonesPdf'
@@ -67,8 +71,13 @@ const TrazoYOpacidad = ({ grosores, grosor, onGrosor, color, opacity, onOpacity,
                     </button>
                 ))}
             </div>
-            <span className={styles.popLabel}>{t('build_editor.eb_opacity')}</span>
-            <BarraOpacidad color={color} value={opacity} label={t('build_editor.eb_opacity')} onChange={onOpacity} />
+            {/* Sin onOpacity (vectores): la transparencia va en su botón de la barra. */}
+            {onOpacity && (
+                <>
+                    <span className={styles.popLabel}>{t('build_editor.eb_opacity')}</span>
+                    <BarraOpacidad color={color} value={opacity} label={t('build_editor.eb_opacity')} onChange={onOpacity} />
+                </>
+            )}
         </div>
     )
 }
@@ -147,23 +156,46 @@ const TextoYLink = ({ item, onPatch, t }) => {
 // `soloAcciones` (texto suelto de un Pop): solo las acciones del grupo (giro,
 // agrupar, anclar, ocultar, duplicar, quitar), para ir al final de la barra
 // de texto (TextBar `extra`), que ya trae tamaño, color y transparencia.
-export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCapa = null, puedeCapa = null, acciones: deLaPieza = null, onRecortar = null, group = null, pieceWidth = 390, soloAcciones = false, popExterno = null, openExterno = null }) => {
+// Nivel de arriba de cada nivel de la barra de una figura (‹ y Esc regresan a él).
+const PADRE = { lineas: 'figura', textura: 'figura', selloTextura: 'sello' }
+
+// Cuadro punteado (líneas en puntos).
+const CuadroPuntos = () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeDasharray="0.1 4.2" aria-hidden><rect x="4" y="4" width="16" height="16" rx="3" /></svg>
+)
+
+export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCapa = null, puedeCapa = null, acciones: deLaPieza = null, onRecortar = null, conFundir = false, onFotoFigura = null, group = null, pieceWidth = 390, soloAcciones = false, popExterno = null, openExterno = null }) => {
     const { t } = useTranslation()
     const { fonts: activeFonts } = useFonts()
     const fontOptions = activeFonts.length ? activeFonts : fallbackFonts
     const [open, setOpen] = useState(null)
-    useEffect(() => { setOpen(null) }, [item.id])
+    // Ajuste que transforma la barra hasta "Listo" (o Esc): null | 'esquinas' | 'capas'.
+    const [modo, setModo] = useState(null)
+    useEffect(() => { setOpen(null); setModo(null) }, [item.id])
+    useEffect(() => {
+        if (!modo) return
+        const onKey = (e) => { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); setModo(e.key === 'Escape' ? (PADRE[modo] ?? null) : null); setOpen(null) } }
+        window.addEventListener('keydown', onKey, true)
+        return () => window.removeEventListener('keydown', onKey, true)
+    }, [modo])
+    const barraRef = useAnchoSuave(modo)
 
     const multi = (group?.count ?? 1) > 1
     const isShape = item.kind === 'shape' && !multi
     const isVector = item.kind === 'icon' && item.vector && !multi
     const isBoton = item.kind === 'boton' && !multi
+    // Figura (Editor/figuras.js): color, línea, y en "Ajustes" tono, sombra,
+    // líneas grabadas y textura; con hueco, su foto; el sobre abierto, su sello.
+    const isFigura = item.kind === 'figura' && !multi
+    const fig = isFigura ? ajustesDe(item) : null
+    const { textures: texturas = [] } = useTextures()
     const vector = useVector(isVector ? item.src : null)
     const sw = item.strokeWidth ?? 0
     const radioMax = Math.max(10, Math.round((item.w ?? 40) * 1.95))
     const fill = item.color === 'transparent' ? null : item.color || accent
 
-    const pop = (id, content, trigger) => (
+    // `off`: el ajuste no aplica todavía (botón apagado, sin desplegable).
+    const pop = (id, content, trigger, off = false) => (off ? trigger : (
         <Popover
             open={open === id}
             onOpenChange={(v) => setOpen(v ? id : null)}
@@ -175,7 +207,7 @@ export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCa
         >
             {trigger}
         </Popover>
-    )
+    ))
 
     // Popovers de la barra que la contiene (TextBar) cuando va embebida.
     const popUsado = popExterno ?? pop
@@ -241,8 +273,181 @@ export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCa
 
     if (soloAcciones) return acciones
 
+    const salir = () => { setModo(null); setOpen(null) }
+    const listo = <button type="button" className={styles.recorteListo} onClick={salir}>{t('build_editor.crop_done')}</button>
+
+    // ── Esquinas: tres atajos y el radio exacto (hasta la mitad del ancho: con 1:1, círculo). ──
+    if (modo === 'esquinas') {
+        const radio = Math.min(item.radius ?? 0, radioMax)
+        const atajos = [['rectas', 0], ['suaves', Math.min(20, radioMax)], ['redondas', radioMax]]
+        return (
+            <div ref={barraRef} className={styles.bar} data-edit-keep data-text-bar>
+                <AquiEstas><Esquina r="suaves" /></AquiEstas>
+                {atajos.map(([id, v]) => (
+                    <Btn key={id} tip={t(`build_editor.sep_esquinas_${id}`)} data-on={radio === v || undefined} onClick={() => onPatch({ radius: v || undefined })}>
+                        <Esquina r={id} />
+                    </Btn>
+                ))}
+                <span className={styles.divider} />
+                {pop('radius', (
+                    <div className={styles.mini}><Mini etiqueta={t('build_editor.sep_radio')} valor={`${radio} px`} value={radio} min={0} max={radioMax} onChange={(v, o) => onPatch({ radius: v }, o)} /></div>
+                ), (
+                    <button type="button" className={styles.textBtn} data-on={open === 'radius' || undefined}>
+                        <Esquina r="suaves" /> {radio} px <Flecha abierto={open === 'radius'} />
+                    </button>
+                ))}
+                {listo}
+            </div>
+        )
+    }
+
+    // ── Figuras: los ajustes son niveles de la barra (handoff "Relieve, sombra y
+    // textura sin tapar la invitación"). Figura / Sello: Relieve ▾ · Sombra ▾ ·
+    // Líneas › · Textura › · Listo. ‹ regresa un nivel; Listo cierra todo.
+    if (isFigura && (modo === 'figura' || modo === 'sello')) {
+        const sel = modo === 'sello'
+        const tono = sel ? fig.selloTono : fig.tono
+        const sombra = sel ? fig.selloSombra : fig.sombra
+        const pTex = sel ? 'selloTextura' : 'textura'
+        return (
+            <div ref={barraRef} className={styles.bar} data-edit-keep data-text-bar>
+                <Btn tip={t('build_editor.sep_volver')} variante={styles.volverBtn} onClick={salir}>
+                    <ChevronLeft size={15} />{sel ? <Stamp size={18} /> : <SlidersHorizontal size={18} />}
+                </Btn>
+                <span className={styles.divider} />
+                {sel && (
+                    <>
+                        <Btn tip={t('figuras.sello')} data-on={fig.sello || undefined} onClick={() => onPatch({ sello: !fig.sello })}>
+                            <Stamp size={18} />
+                        </Btn>
+                        <Btn tip={t('figuras.color_sello')} variante={styles.swatchBtn} data-on={colorOpen === 'colorSello' || undefined} onClick={() => onPickColor('colorSello')}>
+                            <span className={styles.swatch} style={{ background: fig.colorSello }} />
+                        </Btn>
+                        <span className={styles.divider} />
+                    </>
+                )}
+                {pop('tono', (
+                    <div className={styles.mini}><Mini etiqueta={t('figuras.tono')} valor={`${tono}%`} value={tono} min={0} max={100} onChange={(v, o) => onPatch({ [sel ? 'selloTono' : 'tono']: v }, o)} /></div>
+                ), (
+                    <Btn tip={t('figuras.tono')} variante={styles.textBtn} data-on={open === 'tono' || undefined}>
+                        <SquareSquare size={18} /><Flecha abierto={open === 'tono'} />{tono !== 60 && <Punto />}
+                    </Btn>
+                ))}
+                {pop('sombra', (
+                    <div className={styles.mini}><Mini etiqueta={t('figuras.sombra')} valor={`${sombra}%`} value={sombra} min={0} max={100} onChange={(v, o) => onPatch({ [sel ? 'selloSombra' : 'sombra']: v }, o)} /></div>
+                ), (
+                    <Btn tip={t('figuras.sombra')} variante={styles.textBtn} data-on={open === 'sombra' || undefined}>
+                        <SquareStack size={18} /><Flecha abierto={open === 'sombra'} />{sombra !== 45 && <Punto />}
+                    </Btn>
+                ))}
+                <span className={styles.divider} />
+                {!sel && !fig.f.sinLinea && (
+                    <Btn tip={t('figuras.lineas')} variante={styles.textBtn} onClick={() => { setOpen(null); setModo('lineas') }}>
+                        <SquareDashed size={18} /><ChevronRight size={14} />{(!fig.lineas || fig.lineaEstilo || fig.lineaOp !== 90) && <Punto />}
+                    </Btn>
+                )}
+                <Btn tip={t('figuras.textura')} variante={styles.textBtn} onClick={() => { setOpen(null); setModo(pTex) }}>
+                    <Grip size={18} /><ChevronRight size={14} />{(fig[`${pTex}Img`] || !fig[pTex] || fig[`${pTex}Op`] !== 30) && <Punto />}
+                </Btn>
+                {listo}
+            </div>
+        )
+    }
+
+    // ── Líneas grabadas: sin líneas · los cuatro estilos · Opacidad ▾. ──
+    if (isFigura && modo === 'lineas') {
+        const estilo = fig.lineaEstilo ?? 'auto'
+        const ESTILOS = [['auto', <SquareSquare key="a" size={18} />], ['solida', <Square key="s" size={18} />], ['guiones', <SquareDashed key="g" size={18} />], ['puntos', <CuadroPuntos key="p" />]]
+        return (
+            <div ref={barraRef} className={styles.bar} data-edit-keep data-text-bar>
+                <Btn tip={t('build_editor.sep_volver')} variante={styles.volverBtn} onClick={() => { setOpen(null); setModo('figura') }}>
+                    <ChevronLeft size={15} /><SquareDashed size={18} />
+                </Btn>
+                <span className={styles.divider} />
+                <Btn tip={t('figuras.sin_lineas')} data-on={!fig.lineas || undefined} onClick={() => onPatch({ lineas: !fig.lineas })}>
+                    <PencilOff size={18} />
+                </Btn>
+                <span className={styles.divider} />
+                {ESTILOS.map(([id, icono]) => (
+                    <Btn key={id} tip={t(`figuras.linea_${id}`)} data-on={(fig.lineas && estilo === id) || undefined} data-off={!fig.lineas || undefined} onClick={() => onPatch({ lineas: true, lineaEstilo: id === 'auto' ? null : id })}>
+                        {icono}
+                    </Btn>
+                ))}
+                <span className={styles.divider} />
+                {pop('lineaOp', (
+                    <div className={styles.mini}><Mini etiqueta={t('figuras.linea_opacidad')} valor={`${fig.lineaOp}%`} value={fig.lineaOp} min={0} max={100} step={5} onChange={(v, o) => onPatch({ lineas: true, lineaOp: v }, o)} /></div>
+                ), (
+                    <Btn tip={t('figuras.linea_opacidad')} variante={styles.textBtn} data-on={open === 'lineaOp' || undefined}>
+                        <Droplet size={18} /><Flecha abierto={open === 'lineaOp'} />{fig.lineaOp !== 90 && <Punto />}
+                    </Btn>
+                ))}
+                {listo}
+            </div>
+        )
+    }
+
+    // ── Textura (de la figura o del sello): ninguna · grano · las del menú de texturas, en fila. ──
+    if (isFigura && (modo === 'textura' || modo === 'selloTextura')) {
+        const p = modo
+        const on = fig[p]
+        const img = fig[`${p}Img`]
+        return (
+            <div ref={barraRef} className={styles.bar} data-edit-keep data-text-bar>
+                <Btn tip={t('build_editor.sep_volver')} variante={styles.volverBtn} onClick={() => { setOpen(null); setModo(PADRE[p]) }}>
+                    <ChevronLeft size={15} /><Grip size={18} />
+                </Btn>
+                <span className={styles.divider} />
+                <div className={styles.texFila}>
+                    <Desliza>
+                        <Btn tip={t('build_editor.texture_none')} variante={styles.texMini} data-on={!on || undefined} onClick={() => onPatch({ [p]: false, [`${p}Img`]: null, [`${p}Id`]: null })}>
+                            <Ban size={16} />
+                        </Btn>
+                        <Btn tip={t('figuras.grano')} variante={styles.texMini} data-on={(on && !img) || undefined} onClick={() => onPatch({ [p]: true, [`${p}Img`]: null, [`${p}Id`]: null })}>
+                            <span className={styles.texGrano} />
+                        </Btn>
+                        {texturas.map((tex, i) => (
+                            <Btn key={tex.id} tip={tex.name || t('build_editor.texture_n', { n: i + 1 })} variante={styles.texMini} data-on={(on && img && item[`${p}Id`] === tex.id) || undefined} onClick={() => onPatch({ [p]: true, [`${p}Id`]: tex.id, [`${p}Img`]: tex.image, [`${p}Blend`]: tex.blend || 'multiply' })}>
+                                <img src={tex.image} alt="" loading="lazy" />
+                            </Btn>
+                        ))}
+                    </Desliza>
+                </div>
+                <span className={styles.divider} />
+                {pop('texOp', (
+                    <div className={styles.mini}><Mini etiqueta={t('build_editor.texture_intensity')} valor={`${fig[`${p}Op`]}%`} value={fig[`${p}Op`]} min={5} max={100} step={5} onChange={(v, o) => onPatch({ [p]: true, [`${p}Op`]: v }, o)} /></div>
+                ), (
+                    <Btn tip={t('build_editor.texture_intensity')} variante={styles.textBtn} data-on={open === 'texOp' || undefined} aria-disabled={!on || undefined} data-off={!on || undefined}>
+                        <Contrast size={18} /><Flecha abierto={open === 'texOp'} />
+                    </Btn>
+                ), !on)}
+                {listo}
+            </div>
+        )
+    }
+
+    // ── Capas: las cuatro acciones a la vista, para subir o bajar varias veces. ──
+    if (modo === 'capas') {
+        return (
+            <div ref={barraRef} className={styles.bar} data-edit-keep data-text-bar>
+                <AquiEstas><Layers size={18} /></AquiEstas>
+                {CAPAS.map((capa) => {
+                    const off = puedeCapa ? !puedeCapa(capa.id) : false
+                    return (
+                        <Btn key={capa.id} tip={t(`build_editor.eb_layer_${capa.id}`)} aria-disabled={off || undefined} data-off={off || undefined} onClick={() => !off && onCapa(capa.id)}>
+                            <capa.Icon size={18} />
+                        </Btn>
+                    )
+                })}
+                <span className={styles.divider} />
+                {listo}
+            </div>
+        )
+    }
+
+    const opacidad = Math.round((item.opacity ?? 1) * 100)
+
     return (
-        <div className={styles.bar} data-edit-keep data-text-bar>
+        <div ref={barraRef} className={styles.bar} data-edit-keep data-text-bar>
             {multi && <span className={styles.barCount}>{t('side_events.stickers_selected', { n: group.count })}</span>}
             {/* Botón con link (PDF): texto y link, fondo, texto, borde y estilo. */}
             {isBoton && (
@@ -323,6 +528,42 @@ export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCa
                 </button>
             )}
 
+            {isFigura && !fig.f.sinLinea && (
+                <Btn tip={t('figuras.linea')} variante={styles.swatchBtn} data-on={colorOpen === 'line' || undefined} onClick={() => onPickColor('line')}>
+                    <span className={styles.ring} style={{ borderColor: fig.line }} />
+                </Btn>
+            )}
+            {isFigura && (
+                <Btn tip={t('figuras.ajustes')} onClick={() => { setOpen(null); setModo('figura') }}>
+                    <SlidersHorizontal size={18} />
+                    {(fig.tono !== 60 || fig.sombra !== 45 || !fig.lineas || fig.lineaEstilo || fig.lineaOp !== 90 || fig.texturaImg || !fig.textura || fig.texturaOp !== 30) && <Punto />}
+                </Btn>
+            )}
+            {isFigura && fig.f.id === 'sobreAbierto' && (
+                <Btn tip={t('figuras.sello')} onClick={() => { setOpen(null); setModo('sello') }}>
+                    <Stamp size={18} />
+                </Btn>
+            )}
+            {isFigura && fig.f.foto && (
+                <>
+                    <span className={styles.divider} />
+                    <Btn tip={t(item.foto ? 'figuras.cambiar_foto' : 'figuras.poner_foto')} variante={styles.miniatura} onClick={() => onFotoFigura?.()}>
+                        {item.foto ? <img className={styles.miniaturaFoto} src={item.foto} alt="" /> : <ImageIcon size={18} />}
+                    </Btn>
+                    {item.foto && pop('encuadre', (
+                        <div className={styles.miniColumna}>
+                            <div className={styles.miniFila}><Mini etiqueta={t('build_editor.crop_zoom_corto')} valor={`${Math.round((item.frame?.z ?? 1) * 100)}%`} value={item.frame?.z ?? 1} min={1} max={4} step={0.05} onChange={(v, o) => onPatch({ frame: { x: 50, y: 50, ...(item.frame ?? {}), z: v } }, o)} /></div>
+                            <div className={styles.miniFila}><Mini etiqueta={t('figuras.horizontal')} valor={`${Math.round(item.frame?.x ?? 50)}%`} value={item.frame?.x ?? 50} min={0} max={100} onChange={(v, o) => onPatch({ frame: { z: 1, y: 50, ...(item.frame ?? {}), x: v } }, o)} /></div>
+                            <div className={styles.miniFila}><Mini etiqueta={t('figuras.vertical')} valor={`${Math.round(item.frame?.y ?? 50)}%`} value={item.frame?.y ?? 50} min={0} max={100} onChange={(v, o) => onPatch({ frame: { z: 1, x: 50, ...(item.frame ?? {}), y: v } }, o)} /></div>
+                        </div>
+                    ), (
+                        <Btn tip={t('build_editor.frame_crop')} data-on={open === 'encuadre' || undefined}>
+                            <Crop size={18} />
+                        </Btn>
+                    ))}
+                </>
+            )}
+
             {isShape && (
                 <button
                     type="button"
@@ -375,9 +616,6 @@ export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCa
                         grosores={VECTOR_GROSORES}
                         grosor={grosorVisible(item, vector, pieceWidth)}
                         onGrosor={(v) => onPatch(parcheGrosor(item, v, pieceWidth))}
-                        color={fill || '#29262D'}
-                        opacity={Math.max(10, Math.round((item.opacity ?? 1) * 100))}
-                        onOpacity={(v) => onPatch({ opacity: v / 100 })}
                         t={t}
                     />
                     <label className={styles.switchRow}>
@@ -422,17 +660,12 @@ export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCa
 
             {onRecortar && !item.locked && (
                 <>
-                    <button type="button" className={styles.textBtn} data-on={Boolean(item.crop) || undefined} title={t('build_editor.crop_hint')} onClick={onRecortar}>
-                        <Crop size={18} /> {t('build_editor.crop')}
-                    </button>
-                    {/* Hasta la mitad del ancho: con 1:1 queda un círculo. */}
-                    {pop('radius', (
-                        <LiveSlider label={t('build_editor.eb_radius')} value={Math.min(item.radius ?? 0, radioMax)} min={0} max={radioMax} onChange={(v, o) => onPatch({ radius: v }, o)} />
-                    ), (
-                        <button type="button" className={styles.iconBtn} data-on={open === 'radius' || undefined} title={t('build_editor.eb_radius')} aria-label={t('build_editor.eb_radius')}>
-                            <SquareRoundCorner size={18} />
-                        </button>
-                    ))}
+                    <Btn tip={t('build_editor.crop')} onClick={onRecortar}>
+                        <Crop size={18} />{item.crop && <Punto />}
+                    </Btn>
+                    <Btn tip={t('build_editor.sep_esquinas')} onClick={() => setModo('esquinas')}>
+                        <Esquina r="suaves" />{item.radius > 0 && <Punto />}
+                    </Btn>
                     <span className={styles.divider} />
                 </>
             )}
@@ -440,60 +673,64 @@ export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCa
             {/* Voltear: los dos espejos directo en la barra (sin menú). Un botón no se voltea. */}
             {!multi && !isBoton && (
                 <>
-                    <button type="button" className={styles.iconBtn} data-on={item.flipX || undefined} aria-pressed={Boolean(item.flipX)} title={t('build_editor.eb_flip_h')} aria-label={t('build_editor.eb_flip_h')} onClick={() => onPatch({ flipX: !item.flipX })}>
+                    <Btn tip={t('build_editor.eb_flip_h')} data-on={item.flipX || undefined} aria-pressed={Boolean(item.flipX)} onClick={() => onPatch({ flipX: !item.flipX })}>
                         <FlipHorizontal2 size={18} />
-                    </button>
-                    <button type="button" className={styles.iconBtn} data-on={item.flipY || undefined} aria-pressed={Boolean(item.flipY)} title={t('build_editor.eb_flip_v')} aria-label={t('build_editor.eb_flip_v')} onClick={() => onPatch({ flipY: !item.flipY })}>
+                    </Btn>
+                    <Btn tip={t('build_editor.eb_flip_v')} data-on={item.flipY || undefined} aria-pressed={Boolean(item.flipY)} onClick={() => onPatch({ flipY: !item.flipY })}>
                         <FlipVertical2 size={18} />
-                    </button>
+                    </Btn>
                 </>
             )}
 
             {/* Vectores y formas llevan la transparencia en la hoja del trazo. */}
-            {!isVector && !isShape && pop('opacity', (
-                <LiveSlider label={t('build_editor.eb_opacity')} value={Math.round((item.opacity ?? 1) * 100)} min={0} max={100} onChange={(v, o) => onPatch({ opacity: v / 100 }, o)} />
-            ), (
-                <button type="button" className={styles.iconBtn} data-on={open === 'opacity' || undefined} title={t('build_editor.eb_opacity')}>
-                    <Blend size={18} />
-                </button>
-            ))}
+            {/* Fotos / stickers: además, "Combinar con el fondo" (siempre multiplicar, `blend`). */}
+            {/* Fotos / stickers y vectores: Fundir (prender y apagar, siempre
+                multiplicar, `blend`; solo la invitación la pinta: conFundir) y
+                Transparencia ▾. Las formas la llevan en la hoja del trazo. */}
+            {!isShape && (
+                <>
+                    {!multi && !isBoton && <span className={styles.divider} />}
+                    {conFundir && !multi && (
+                        <Btn tip={t('build_editor.blend_label')} data-on={item.blend || undefined} aria-pressed={Boolean(item.blend)} onClick={() => onPatch({ blend: item.blend ? undefined : true })}>
+                            <Blend size={18} />
+                        </Btn>
+                    )}
+                    {pop('opacity', (
+                        <div className={styles.mini}><Mini etiqueta={t('build_editor.eb_opacity')} valor={`${opacidad}%`} value={opacidad} min={0} max={100} onChange={(v, o) => onPatch({ opacity: v / 100 }, o)} /></div>
+                    ), (
+                        <Btn tip={t('build_editor.eb_opacity')} data-on={open === 'opacity' || undefined}>
+                            <Cuadros />
+                            {open === 'opacity' ? <span className={styles.valorAbierto}>{opacidad}%</span> : opacidad < 100 && <Punto />}
+                            <Flecha abierto={open === 'opacity'} />
+                        </Btn>
+                    ))}
+                </>
+            )}
 
-            {/* Capas: queda abierto para subir o bajar varios pasos. */}
+            {/* Capas: transforma la barra (subir o bajar varias veces sin reabrir). */}
             {onCapa && !multi && (
                 <>
                     <span className={styles.divider} />
-                    {pop('capas', (
-                        <div className={styles.menu}>
-                            {CAPAS.map((capa) => {
-                                const { id } = capa
-                                const off = puedeCapa ? !puedeCapa(id) : false
-                                return (
-                                    <button key={id} type="button" className={styles.menuItem} aria-disabled={off || undefined} data-off={off || undefined} onClick={() => !off && onCapa(id)}>
-                                        <capa.Icon size={16} /> {t(`build_editor.eb_layer_${id}`)}
-                                    </button>
-                                )
-                            })}
-                        </div>
-                    ), (
-                        <button type="button" className={styles.iconBtn} data-on={open === 'capas' || undefined} title={t('build_editor.eb_layers')} aria-label={t('build_editor.eb_layers')}>
-                            <Layers size={18} />
-                        </button>
-                    ))}
+                    <Btn tip={t('build_editor.eb_layers')} onClick={() => setModo('capas')}>
+                        <Layers size={18} />
+                    </Btn>
                 </>
             )}
 
             {deLaPieza && !multi && (
                 <>
                     <span className={styles.divider} />
-                    {[
-                        { id: item.locked ? 'unlock' : 'lock', Icon: item.locked ? Lock : LockOpen, on: item.locked, onClick: deLaPieza.onCandado },
-                        { id: 'duplicate', Icon: CopyPlus, onClick: deLaPieza.onDuplicar },
-                        { id: 'delete', Icon: Trash2, onClick: deLaPieza.onEliminar },
-                    ].map((a) => (
-                        <button key={a.id} type="button" className={styles.iconBtn} data-on={a.on || undefined} title={t(`build_editor.eb_${a.id}`)} aria-label={t(`build_editor.eb_${a.id}`)} onClick={a.onClick}>
-                            <a.Icon size={18} />
-                        </button>
-                    ))}
+                    <Btn tip={t(`build_editor.eb_${item.locked ? 'unlock' : 'lock'}`)} data-on={item.locked || undefined} onClick={deLaPieza.onCandado}>
+                        {item.locked ? <Lock size={18} /> : <LockOpen size={18} />}
+                    </Btn>
+                    <Btn tip={t('build_editor.eb_duplicate')} onClick={deLaPieza.onDuplicar}>
+                        <CopyPlus size={18} />
+                    </Btn>
+                    {/* Eliminar, aparte: lejos de Duplicar. */}
+                    <span className={styles.divider} />
+                    <Btn tip={t('build_editor.eb_delete')} onClick={deLaPieza.onEliminar}>
+                        <Trash2 size={18} />
+                    </Btn>
                 </>
             )}
 
@@ -501,3 +738,11 @@ export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCa
         </div>
     )
 }
+
+// Transparencia: cuadrícula de transparencia.
+const Cuadros = () => (
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>
+        <rect x="1.5" y="1.5" width="15" height="15" rx="3.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M2 2h5v5H2zM7 7h4v4H7zM11 2h5v5h-5zM2 11h5v5H2zM11 11h5v5h-5z" fill="currentColor" />
+    </svg>
+)

@@ -642,6 +642,14 @@ cambia `invitation.decorations[section][id]` directo (`patchItem`).
   Reglas en `modules/Editor/recorte.js` y su gemela `iattend-events
   helpers/recorte.ts`; mensajes `HOST_RECORTE` / `REMOTE_RECORTE` (`{ id }` o null).
   Los Pops / side events no lo tienen: ahí `crop` no se pinta.
+- **Recortar las fotos de los módulos** (no son elementos sueltos: separador, Cita,
+  fondo del bloque, dresscode, galería, momentos, destinos y portada): el botón ✂ de
+  su barra abre `EncuadreBar.jsx` (zoom 100–500 %, Restablecer, Listo). El recuadro no
+  cambia de forma: solo se acerca y se mueve la foto adentro, con los gestos en la
+  pieza (`EncuadreActivo.tsx` de events). Se guarda en `frames: { [url]: { z, x, y } }`
+  junto a la imagen. Reglas en `modules/Editor/encuadre.js` y su gemela
+  `iattend-events helpers/encuadre.tsx`; mensajes `HOST_ENCUADRE` / `REMOTE_ENCUADRE` /
+  `REMOTE_ENCUADRE_FIN`.
 - **Redondear esquinas** también en fotos / stickers de la invitación (`radius`, px a
   390 de ancho; tope = la mitad del ancho: con 1:1 queda un círculo). Con o sin recorte.
 - **Bloquear · Duplicar · Eliminar** al final de la barra (`acciones`; ya no hay
