@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Input, Popover, Segmented, Select, Switch } from 'antd'
-import { AlignJustify, ArrowDown, ImageIcon, SlidersHorizontal, Stamp, ChevronLeft, ChevronRight, Contrast, Droplet, Grip, PencilOff, Square, SquareDashed, SquareSquare, SquareStack, ArrowUp, Ban, Blend, BringToFront, CircleAlert, Copy, Link2, RectangleHorizontal, CopyPlus, Crop, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Group, Layers, Lock, LockOpen, Pin, PinOff, RotateCw, Scaling, SendToBack, SquareRoundCorner, Trash2, Ungroup } from 'lucide-react'
+import { AlignJustify, ArrowDown, ImageIcon, SlidersHorizontal, Stamp, ChevronLeft, ChevronRight, Contrast, Droplet, Grip, PencilOff, Square, SquareDashed, SquareSquare, SquareStack, ArrowUp, Ban, Blend, BringToFront, CircleAlert, Copy, Link2, RectangleHorizontal, CopyPlus, Crop, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Group, Layers, Lock, LockOpen, Pin, PinOff, RotateCw, Scaling, Sparkle, SendToBack, SquareRoundCorner, Trash2, Ungroup } from 'lucide-react'
 import { useFonts } from '../../../../context/FontsContext'
 import { useTextures } from '../../../../context/TexturesContext'
 import { fonts as fallbackFonts } from '../../../../helpers/assets/fonts'
@@ -721,6 +721,31 @@ export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCa
                     ))}
                 </>
             )}
+
+            {/* Texto suelto: Efecto (Grabado = relieve en el texto, `efecto` +
+                `efectoFuerza` 0–100; lo pinta efectoTexto en events). */}
+            {prefijo && !multi && (() => {
+                const fuerza = item.efectoFuerza ?? 50
+                return pop('efecto', (
+                    <div className={styles.mini}>
+                        <div className={styles.efectos}>
+                            {[null, 'embossed'].map((ef) => (
+                                <button key={ef ?? 'none'} type="button" className={styles.efectoBtn} data-on={(item.efecto ?? null) === ef || undefined} onClick={() => onPatch({ efecto: ef })}>
+                                    <span className={styles.efectoMuestra} data-efecto={ef ?? undefined}>Aa</span>
+                                    <span>{t(ef ? 'build_editor.eb_efecto_embossed' : 'build_editor.eb_efecto_none')}</span>
+                                </button>
+                            ))}
+                        </div>
+                        {item.efecto && <Mini etiqueta={t('build_editor.eb_efecto_fuerza')} valor={`${fuerza}%`} value={fuerza} min={10} max={100} onChange={(v, o) => onPatch({ efectoFuerza: v }, o)} />}
+                    </div>
+                ), (
+                    <Btn tip={t('build_editor.eb_efecto')} data-on={open === 'efecto' || undefined}>
+                        <Sparkle size={18} />
+                        {item.efecto && open !== 'efecto' && <Punto />}
+                        <Flecha abierto={open === 'efecto'} />
+                    </Btn>
+                ))
+            })()}
 
             {/* Capas: transforma la barra (subir o bajar varias veces sin reabrir). */}
             {onCapa && !multi && (

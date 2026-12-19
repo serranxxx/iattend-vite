@@ -1343,3 +1343,46 @@
   background: #FFFFFF;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
+
+/* Efecto de un texto suelto (Ninguno · Grabado). */
+.efectos {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.efectoBtn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1.5px solid #E4E1DB;
+  border-radius: 14px;
+  background: #FFFFFF;
+  font: 500 12px/1.2 inherit;
+  font-family: inherit;
+  color: #29262D;
+  cursor: pointer;
+}
+
+.efectoBtn[data-on] {
+  border-color: #6D3CFA;
+}
+
+.efectoMuestra {
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: #E8E2D6;
+  font: 700 22px/1 Georgia, serif;
+  color: #B9AE9A;
+}
+
+.efectoMuestra:not([data-efecto]) {
+  color: #29262D;
+}
+
+.efectoMuestra[data-efecto="embossed"] {
+  text-shadow: -1px -1px 0 rgba(255, 255, 255, 0.8), 1px 1px 1px rgba(0, 0, 0, 0.35);
+}
