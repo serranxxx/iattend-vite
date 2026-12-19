@@ -807,7 +807,7 @@ export const EditorWorkspace = ({
             puedeCapa={puedeCapa}
             acciones={accionesElemento}
             onRecortar={elementoConBarra.kind === 'sticker' ? () => recortar(elementoConBarra.id) : null}
-            conFundir={elementoConBarra.kind === 'sticker' || elementoConBarra.kind === 'figura' || (elementoConBarra.kind === 'icon' && Boolean(elementoConBarra.vector))}
+            conFundir={elementoConBarra.kind === 'sticker' || elementoConBarra.kind === 'text' || elementoConBarra.kind === 'figura' || (elementoConBarra.kind === 'icon' && Boolean(elementoConBarra.vector))}
             onFotoFigura={elementoConBarra.kind === 'figura' ? () => mediaSider.open({ invitationID, persistente: true, handleImage: (url) => url && ponerFotoFigura(url) }) : null}
             onEncuadrarFigura={elementoConBarra.kind === 'figura' ? encuadrarFigura : null}
             onAjuste={soltarPersistente}
