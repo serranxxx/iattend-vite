@@ -1384,5 +1384,5 @@
 }
 
 .efectoMuestra[data-efecto="embossed"] {
-  text-shadow: -1px -1px 0 rgba(255, 255, 255, 0.8), 1px 1px 1px rgba(0, 0, 0, 0.35);
+  text-shadow: 0.7px 1.1px 1px rgba(0, 0, 0, 0.42), -0.5px -0.7px 0 rgba(255, 255, 255, 0.2);
 }
