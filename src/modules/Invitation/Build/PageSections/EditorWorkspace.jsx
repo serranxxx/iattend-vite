@@ -396,7 +396,11 @@ export const EditorWorkspace = ({
             sinOpacidad: true,
         }
     })() : null
-    const ts = textStyleFor({ target: activeText, field: textField, locked: textLocked, invitation, setInvitation, setSaved })
+    // Textos que siempre llevan su propio estilo (sin candado): el nombre de
+    // la Mesa de regalos (sobre, caja, cartera, lluvia), que no es ni título
+    // ni cuerpo de un bloque.
+    const textoPropio = activeText === 'field' && ['gifts.names'].includes(textField?.path)
+    const ts = textStyleFor({ target: activeText, field: textField, locked: textLocked && !textoPropio, invitation, setInvitation, setSaved })
 
     // Fondo de un bloque: la barra de fondo sale al elegir el bloque en la
     // pieza (o con su brocha / "Cambiar fondo"); se va al tocar el tablero.
@@ -828,7 +832,7 @@ export const EditorWorkspace = ({
         <TextBar
             target={activeText}
             ts={ts}
-            lock={activeText === 'field' ? { locked: textLocked, kind: textField?.kind, onToggle: toggleTextLock } : null}
+            lock={activeText === 'field' && !textoPropio ? { locked: textLocked, kind: textField?.kind, onToggle: toggleTextLock } : null}
             lia={liaFor()}
             invitation={invitation}
             setInvitation={setInvitation}
