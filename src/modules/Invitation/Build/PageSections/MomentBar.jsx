@@ -4,6 +4,7 @@ import { Button, Input, Popover } from 'antd'
 import { ImageMinus, ImagePlus, MapPin } from 'lucide-react'
 import { AddressAutocomplete } from '../../../SideEvents/AddressAutocomplete'
 import { ADDRESS_FIELDS } from '../BuildSections/addressFields'
+import { BotonMezcla, BotonRecortar } from './EncuadreBar'
 import styles from './ElementBar.module.css'
 
 // Barra de un momento del itinerario (o de un destino), arriba de la pieza,
@@ -22,7 +23,7 @@ const LISTS = {
 
 const closeTool = () => window.dispatchEvent(new Event('iattend-close-tool'))
 
-export const MomentBar = ({ field, invitation, setInvitation, setSaved, onPickImage }) => {
+export const MomentBar = ({ field, invitation, setInvitation, setSaved, onPickImage, onEncuadrar }) => {
     const { t } = useTranslation()
     const [kind, n] = field.split(':')
     const index = Number(n)
@@ -51,6 +52,8 @@ export const MomentBar = ({ field, invitation, setInvitation, setSaved, onPickIm
                     <ImageMinus size={18} />
                 </button>
             )}
+            {image && <BotonRecortar path={`${mod}.${key}.${index}.frames`} src={image} onEncuadrar={onEncuadrar} />}
+            {image && <BotonMezcla path={`${mod}.${key}.${index}.frames`} src={image} invitation={invitation} setInvitation={setInvitation} setSaved={setSaved} />}
         </div>
     )
 }

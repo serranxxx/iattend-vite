@@ -32,7 +32,9 @@ const TRANSFORMS = ['none', 'uppercase', 'lowercase']
 // Es la barra de texto de todos los editores (EditorShell): el título de un
 // side event / Pop usa la misma con su adaptador `ts` (sin alineación) y
 // `extra(pop, open)` para sumar al final lo suyo (la sombra).
-export const TextBar = ({ target, ts, lock, invitation, setInvitation, setSaved, onPickColor, colorOpen, lia, extra }) => {
+// `embebida`: solo los controles, sin su barra (texto suelto de la invitación:
+// van al principio de la barra del elemento, ElementBar `prefijo`).
+export const TextBar = ({ target, ts, lock, invitation, setInvitation, setSaved, onPickColor, colorOpen, lia, extra, embebida = false }) => {
     const { t } = useTranslation()
     const { fonts: activeFonts } = useFonts()
     const fontOptions = activeFonts.length ? activeFonts : fallbackFonts
@@ -64,7 +66,7 @@ export const TextBar = ({ target, ts, lock, invitation, setInvitation, setSaved,
     const transform = font.transform ?? 'none'
 
     return (
-        <div className={styles.bar} data-edit-keep data-text-bar>
+        <Envoltura embebida={embebida}>
             {lock && (
                 <button
                     type="button"
@@ -146,7 +148,7 @@ export const TextBar = ({ target, ts, lock, invitation, setInvitation, setSaved,
                 </button>
             ))}
 
-            {pop('opacity', (
+            {!ts.sinOpacidad && pop('opacity', (
                 <LiveSlider label={t('build_editor.eb_opacity')} value={Math.round((font.opacity ?? 1) * 100)} min={0} max={100} onChange={(v, o) => setFont({ opacity: v / 100 }, o)} />
             ), (
                 <button type="button" className={styles.iconBtn} data-on={open === 'opacity' || undefined} title={t('build_editor.eb_opacity')}>
@@ -197,6 +199,10 @@ export const TextBar = ({ target, ts, lock, invitation, setInvitation, setSaved,
                     </Popover>
                 </>
             )}
-        </div>
+        </Envoltura>
     )
 }
+
+const Envoltura = ({ embebida, children }) => (embebida
+    ? <>{children}</>
+    : <div className={styles.bar} data-edit-keep data-text-bar>{children}</div>)

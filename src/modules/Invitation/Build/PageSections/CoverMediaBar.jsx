@@ -5,6 +5,7 @@ import { ArrowDown, ArrowDownUp, ArrowUp, Clapperboard, ImagePlus, Maximize, Spa
 import { darker } from '../../../../helpers/assets/functions'
 import { EffectsControls } from './barControls'
 import { SortableThumbs } from './SortableThumbs'
+import { BotonMezcla, BotonRecortar } from './EncuadreBar'
 import styles from './ElementBar.module.css'
 
 // Barra de "Imagen o video" de la portada (cover.image), arriba de la pieza.
@@ -13,7 +14,7 @@ import styles from './ElementBar.module.css'
 // hasta 5 s), las miniaturas en fila (se arrastran para ordenar; el bote
 // quita la elegida) y los efectos (sombra / desenfoque) en un popover. La
 // portada vieja guardaba un solo string en `dev`: se lee como lista.
-export const CoverMediaBar = ({ invitation, setInvitation, setSaved, onPickMedia, onPickShadowColor }) => {
+export const CoverMediaBar = ({ invitation, setInvitation, setSaved, onPickMedia, onPickShadowColor, onEncuadrar }) => {
     const { t } = useTranslation()
     const [selected, setSelected] = useState(null)
     const [fxOpen, setFxOpen] = useState(false)
@@ -64,6 +65,9 @@ export const CoverMediaBar = ({ invitation, setInvitation, setSaved, onPickMedia
             >
                 <Trash2 size={18} />
             </button>
+            {/* Recortar la elegida (con una sola, esa). */}
+            <BotonRecortar path="cover.image.frames" src={hasSelected ? media[selected] : media.length === 1 ? media[0] : null} onEncuadrar={onEncuadrar} />
+            <BotonMezcla path="cover.image.frames" src={hasSelected ? media[selected] : media.length === 1 ? media[0] : null} invitation={invitation} setInvitation={setInvitation} setSaved={setSaved} />
 
             <span className={styles.divider} />
             <Popover

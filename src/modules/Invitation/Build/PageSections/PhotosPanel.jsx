@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useEditorCatalog } from './useEditorCatalog'
+import { startLayerDrag, stickerItem } from './layerItems'
 import base from './ToolPanels.module.css'
 import styles from './PhotosPanel.module.css'
 
@@ -15,7 +16,8 @@ import styles from './PhotosPanel.module.css'
 // Tocar una foto la usa en la sección de su categoría (se elige esa
 // sección): portada → reemplaza la primera imagen o video; cita → su imagen;
 // dresscode → se agrega a sus imágenes. Es un cambio más: se deshace con el
-// dock.
+// dock. Arrastrarla a la pieza la agrega como sticker donde se suelta
+// (`arrastrable`; en el celular y en un side event de boda no).
 
 const SECTION_LABEL = {
     cover: 'buttons_menu.cover', quote: 'buttons_menu.quote', dresscode: 'buttons_menu.dresscode',
@@ -60,7 +62,7 @@ const inUse = (invitation, section, url) => {
 // Es el panel Fotos de todos los editores (EditorShell). Un side event / Pop
 // solo tiene un lugar para una foto (el fondo): pasa `onUse(url)` (todas las
 // categorías aplican ahí), `isInUse(url)` y su `banner`.
-export const PhotosPanel = ({ invitation, setInvitation, setSaved, onSelectSection, selectedSection, onUse, isInUse, banner }) => {
+export const PhotosPanel = ({ invitation, setInvitation, setSaved, onSelectSection, selectedSection, onUse, isInUse, banner, movil = false, arrastrable = !movil }) => {
     const { t, i18n } = useTranslation()
     const catalog = useEditorCatalog()
     const en = i18n.language?.startsWith('en')
@@ -100,7 +102,7 @@ export const PhotosPanel = ({ invitation, setInvitation, setSaved, onSelectSecti
             <span ref={anchor} hidden />
             {banner ? <div className={styles.banner}>{banner}</div> : sectionName && (
                 <div className={styles.banner}>
-                    {t('build_editor.photos_banner_pre')} <b>{sectionName}</b> · {t('build_editor.photos_banner_post')}
+                    {t('build_editor.photos_banner_pre')} <b>{sectionName}</b> · {t(arrastrable ? 'build_editor.photos_banner_drag' : 'build_editor.photos_banner_post')}
                 </div>
             )}
 
@@ -126,6 +128,7 @@ export const PhotosPanel = ({ invitation, setInvitation, setSaved, onSelectSecti
                                 className={styles.photo}
                                 data-on={(isInUse ? isInUse(a.url) : inUse(invitation, sectionKey, a.url)) || undefined}
                                 title={t('build_editor.photos_use')}
+                                onPointerDown={arrastrable ? (e) => startLayerDrag(e, { ...stickerItem(a.url), w: 40 }) : undefined}
                                 onClick={() => use(a.url)}
                             >
                                 <img src={a.url} alt={a.name} loading="lazy" draggable={false} />

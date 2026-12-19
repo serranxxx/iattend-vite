@@ -16,7 +16,7 @@ Lo que se ve en el editor es **la invitación real**, la misma que abre el invit
 
 | | Computadora (pantalla de más de 750 px) | Celular |
 |---|---|---|
-| Herramientas | Diseño, Elementos, Fotos, Dibujar, Subidos, Pase digital, Mi PDF | Las mismas **menos Dibujar** |
+| Herramientas | Diseño, Elementos, Fotos, Dibujar, Subidos, Pase digital, Usar mi PDF | Las mismas **menos Dibujar** |
 | Cómo se agregan elementos | Se **arrastran** a la invitación | Se **tocan** y entran al centro de la sección visible |
 | Panel de Capas (ordenar y ocultar) | Sí | **No** |
 | Candado público / privado | En el encabezado | No está en el editor del celular (sí en el tablero) |
@@ -47,6 +47,8 @@ Además, cada sección (menos la portada) tiene su **fondo** (color, textura o f
 ### Diseño
 "Lo que define toda tu invitación": paleta de 4 colores (Fondo, Contrastes, Textos, Acentos), paletas sugeridas con buscador y **Texturas** ("Papel de fondo"). Las texturas y las tipografías disponibles salen de un catálogo que administra I attend, así que pueden cambiar con el tiempo.
 
+**Espacio entre módulos:** un control para separar o juntar las secciones de toda la invitación. El botón de al lado regresa al espacio normal.
+
 **Tipografías:** se cambian al elegir un texto, desde la barra que aparece arriba. Con el candado cerrado el cambio aplica a todos los títulos (o a todos los textos); con el candado abierto, solo a ese texto.
 
 ### Elementos
@@ -56,7 +58,9 @@ Además, cada sección (menos la portada) tiene su **fondo** (color, textura o f
 - Límite: **12 imágenes PNG (stickers)** por invitación. Íconos, formas, textos y dibujos no cuentan para ese límite.
 
 ### Fotos
-"Ideas de I attend para cada sección": catálogo de fotos. Al tocar una, se usa en su sección (por ejemplo, reemplaza la foto de la portada).
+"Ideas de I attend para cada sección": catálogo de fotos. Al tocar una, se usa en su sección (por ejemplo, reemplaza la foto de la portada). En computadora o iPad también se puede arrastrar a la invitación: entra como sticker donde se suelta.
+
+**Recortar una foto:** elige la foto que agregaste como sticker y toca **Recortar** (o dale doble clic). El cuadro se queda visible y la foto se mueve adentro: arrástrala, acércala con la rueda o con dos dedos, elige una proporción (1:1, 4:5, 3:4, 9:16, 4:3, 16:9) o estira los lados. La foto original no se modifica y se puede quitar el recorte cuando quieras. Junto a Recortar está **Redondear esquinas**: con la proporción 1:1 y el control al máximo, la foto queda en círculo.
 
 ### Subidos (tus archivos)
 "Tus fotos, videos y PNG". Se sube con clic, arrastrando o pegando. Los PNG se vuelven stickers; los videos solo se usan como fondo de la portada.
@@ -79,7 +83,7 @@ Simulador del pase de Apple Wallet que recibirá cada invitado, con su foto y t�
 ### Lia (textos con IA)
 "Escribir con Lia" propone tres opciones de texto para la Bienvenida, el Título, la Frase o un Aviso, con tono Romántico, Formal o Divertido. "Reescribir con Lia" está en la barra de texto. Solo funciona si el plan incluye Lia (hoy PRO) y gasta el saldo diario de Lia. Ver [11-lia.md](11-lia.md).
 
-### Mi PDF
+### Usar mi PDF
 Ver "Invitación en PDF" más abajo.
 
 ## Capas (solo en computadora)
@@ -138,14 +142,14 @@ Qué botones ve el invitado depende del plan:
 | Lite | Botón CONFIRMAR y, ya confirmado, "Editar respuesta" |
 | Paperless | Un botón que **abre WhatsApp** hacia el teléfono de la invitación con un mensaje ya escrito. La confirmación **no queda registrada en I attend**: la recibe el organizador en su WhatsApp. Si la invitación no tiene teléfono, no hay botón. |
 
-## Invitación en PDF ("Mi PDF")
+## Invitación en PDF ("Usar mi PDF")
 
 Para quien ya tiene su invitación diseñada: se sube el PDF y los invitados la ven completa, con los botones de I attend encima. Invitados, links personales, WhatsApp, confirmaciones, mesas y lector de pases funcionan igual.
 
 Está disponible en todos los planes, sin restricciones.
 
 **Paso a paso:**
-1. En el editor, herramienta **Mi PDF** ("Usa tu invitación ya diseñada en PDF").
+1. En el editor, herramienta **Usar mi PDF**, al final del menú ("¿Ya tienes diseño?"). Con la invitación ya en PDF se llama **Invitación en PDF** y va al principio.
 2. "Subir PDF": arrastrar o hacer clic, **hasta 20 páginas y 25 MB**.
 3. El PDF se convierte en imágenes dentro del navegador y se sube.
 4. Opcional: poner elementos, fotos o dibujos encima.

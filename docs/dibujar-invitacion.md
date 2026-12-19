@@ -4,7 +4,7 @@ La herramienta Dibujar de los Pops (handoff "Herramienta Dibujar (pincel)") tamb
 
 ## Datos
 
-Cada trazo es un elemento más de la sección donde empieza: `invitations.data.decorations.<sección>[]` con `kind: 'dibujo'` y los mismos campos que en un Pop (`brush`, `color`, `size`, `points` en unidades de su caja `vbW × vbH`, `erase`, `x` / `y` / `w` en % de la caja de la sección —390 unidades de ancho—, `rot`, `opacity`). Secciones: `cover`, los módulos (`greeting`, `itinerary`…) o `pdf`. Se publica con la invitación (`publish_invitation`).
+Cada trazo es un elemento más de la sección donde empieza: `invitations.data.decorations.<sección>[]` con `kind: 'dibujo'` y los mismos campos que en un Pop (`brush`, `color`, `size`, `points` en unidades de su caja `vbW × vbH`, `erase`, `x` / `y` / `w` en % del ancho de la sección —390 unidades—, con `u: 'w'`; ver "Posición exacta" en `docs/entorno-edicion.md`, `rot`, `opacity`). Secciones: `cover`, los módulos (`greeting`, `itinerary`…) o `pdf`. Se publica con la invitación (`publish_invitation`).
 
 ## Editor (vite)
 

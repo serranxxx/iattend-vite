@@ -593,6 +593,40 @@
     color: #6E6E73;
 }
 
+/* 4 · Espacio entre módulos */
+.dpEspacio {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.dpEspacio > :first-child {
+    flex: 1;
+    min-width: 0;
+}
+
+.dpEspacioReset {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border: none;
+    border-radius: 12px;
+    background: transparent;
+    color: #29262D;
+    cursor: pointer;
+}
+
+.dpEspacioReset:hover:not(:disabled) {
+    background: #F1EFEA;
+}
+
+.dpEspacioReset:disabled {
+    opacity: 0.3;
+    cursor: default;
+}
+
 /* 1 · Paleta actual: las 4 muestras de 48 px en una tarjeta. */
 .dpPaletaActual {
     padding: 14px;

@@ -1,0 +1,165 @@
+/* Botón Guardar del editor de la invitación (handoff "Botón Guardar"). */
+.caja {
+    --save-bg-dark: #1D1D1F;
+    --save-fg-dark: #FFFFFF;
+    --save-bg-light: #E8E8ED;
+    --save-fg-light: #1D1D1F;
+    --save-live: #34C759;
+    --switch-off: #E5E5EA;
+    --text-secondary: #6E6E73;
+    position: relative;
+    display: inline-flex;
+}
+
+.pildora {
+    /* Del alto de los botones del header (.hd-help: 30 px, 13 px). */
+    height: 30px;
+    min-width: 108px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 99px;
+    background: var(--save-bg-light);
+    color: var(--save-fg-light);
+    font-family: inherit;
+    font-weight: 500;
+    font-size: 13px;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 400ms ease, color 400ms ease, transform 150ms ease;
+}
+
+.pildora[data-oscura] {
+    background: var(--save-bg-dark);
+    color: var(--save-fg-dark);
+}
+
+.pildora[data-ocupada] { cursor: default; }
+.pildora:not([data-ocupada]):active { transform: scale(0.96); }
+.pildora:focus-visible { outline: 2px solid #0A84FF; outline-offset: 2px; }
+
+.contenido {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    animation: entra 400ms cubic-bezier(.3, 1.4, .5, 1);
+}
+
+@keyframes entra {
+    from { opacity: 0; transform: scale(0.9); }
+}
+
+.spinner { animation: gira 800ms linear infinite; }
+@keyframes gira { to { transform: rotate(360deg); } }
+
+.palomita path {
+    stroke-dasharray: 24;
+    stroke-dashoffset: 24;
+    animation: dibuja 500ms ease-out 100ms forwards;
+}
+@keyframes dibuja { to { stroke-dashoffset: 0; } }
+
+.puntos { display: inline-flex; gap: 3px; }
+.puntos i {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: parpadea 1.2s ease infinite;
+}
+.puntos i:nth-child(2) { animation-delay: 200ms; }
+.puntos i:nth-child(3) { animation-delay: 400ms; }
+@keyframes parpadea {
+    0%, 100% { opacity: 0.25; }
+    50% { opacity: 1; }
+}
+
+.vivo {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--save-live);
+    animation: respira 2.4s ease-in-out infinite;
+}
+@keyframes respira {
+    50% { opacity: 0.35; transform: scale(0.7); }
+}
+
+.desplegable {
+    position: absolute;
+    top: calc(100% + 12px);
+    right: 0;
+    width: 300px;
+    box-sizing: border-box;
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 0 0 0.5px rgba(0, 0, 0, .08), 0 10px 30px rgba(0, 0, 0, .14);
+    z-index: 1300;
+    transform-origin: top right;
+    animation: abre 250ms ease-out;
+    font-family: Poppins, sans-serif;
+}
+@keyframes abre { from { opacity: 0; transform: scale(0.9); } }
+
+.fila {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    cursor: pointer;
+}
+
+.titulo { font-size: 15px; font-weight: 500; color: var(--save-fg-light); }
+
+.descripcion {
+    margin: 6px 0 0;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--text-secondary);
+}
+
+.switch {
+    appearance: none;
+    flex: none;
+    position: relative;
+    width: 44px;
+    height: 26px;
+    margin: 0;
+    border-radius: 99px;
+    background: var(--switch-off);
+    cursor: pointer;
+    transition: background-color 250ms ease;
+}
+.switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
+    transition: transform 250ms cubic-bezier(.3, 1.3, .5, 1);
+}
+.switch:checked { background: var(--save-live); }
+.switch:checked::after { transform: translateX(18px); }
+.switch:focus-visible { outline: 2px solid #0A84FF; outline-offset: 2px; }
+
+.soloLector {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pildora, .switch, .switch::after { transition: none; }
+    .contenido, .spinner, .palomita path, .puntos i, .vivo, .desplegable { animation: none; }
+    .palomita path { stroke-dashoffset: 0; }
+}

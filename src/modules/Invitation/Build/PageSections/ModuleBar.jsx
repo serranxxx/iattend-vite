@@ -14,6 +14,7 @@ import { PeopleStylePicker } from './PeopleStylePicker'
 import { GreetingStylePicker } from './GreetingStylePicker'
 import { invitationPalette } from './colorUtils'
 import { darker } from '../../../../helpers/assets/functions'
+import { BotonRecortar, ControlesMezcla } from './EncuadreBar'
 import styles from './ElementBar.module.css'
 
 // Barra de fondo de un bloque (arriba de la pieza). El botón "Fondo" abre un
@@ -33,8 +34,14 @@ const MODULE_KEY = { family: 'people' }
 const STYLE_PICKERS = { itinerary: ItineraryStylePicker, gifts: GiftStylePicker, destinations: DestinationStylePicker, gallery: GalleryStylePicker, notices: NoticeStylePicker, family: PeopleStylePicker, greeting: GreetingStylePicker }
 const TABS = ['color', 'texture', 'photo']
 
+const leer = (obj, ruta) => ruta.reduce((o, k) => o?.[k], obj)
+const escribir = (obj, [k, ...resto], fn) => ({ ...(obj ?? {}), [k]: resto.length ? escribir(obj?.[k], resto, fn) : fn(obj?.[k]) })
+
 // `onPickShadowColor`: color de la sombra de la imagen de la Cita (popover de color).
-export const ModuleBar = ({ section, invitation, setInvitation, setSaved, onPickImage, onPickShadowColor }) => {
+// `fondo`: dónde vive el fondo dentro del módulo (por omisión
+// `dynamic_background`; el espacio en blanco usa `espacio.fondo`). Con
+// `soloFondo` devuelve solo el botón "Fondo" (color, textura, foto).
+export const ModuleBar = ({ section, invitation, setInvitation, setSaved, onPickImage, onPickShadowColor, onEncuadrar, fondo = ['dynamic_background'], soloFondo = false }) => {
     const { t } = useTranslation()
     const { textures } = useTextures()
     const [open, setOpen] = useState(null)
@@ -42,14 +49,15 @@ export const ModuleBar = ({ section, invitation, setInvitation, setSaved, onPick
     const label = MODULE_KEY[section] ?? section
     const StylePicker = STYLE_PICKERS[section]
     const mod = invitation?.[label] ?? {}
-    const bg = mod.dynamic_background ?? {}
-    const isQuote = section === 'quote'
+    const bg = leer(mod, fondo) ?? {}
+    const rutaFrames = `${label}.${fondo.join('.')}.frames`
+    const isQuote = section === 'quote' && !soloFondo
     const quoteImage = isQuote && Boolean(mod.image?.active)
     const theme = invitation?.generals?.colors?.secondary ?? '#FFFFFF'
     const color = bg.active && !quoteImage ? (bg.custom_color || theme) : null
 
     const setBg = (patch, opts) => {
-        setInvitation((prev) => ({ ...prev, [label]: { ...prev[label], dynamic_background: { ...prev[label].dynamic_background, ...patch } } }), opts)
+        setInvitation((prev) => ({ ...prev, [label]: escribir(prev[label], fondo, (cur) => ({ ...(cur ?? {}), ...patch })) }), opts)
         setSaved(false)
     }
     const setMod = (patch) => {
@@ -62,6 +70,10 @@ export const ModuleBar = ({ section, invitation, setInvitation, setSaved, onPick
     }
     // Color del bloque; "sin color" lo apaga. Cita: color o imagen, no los dos.
     const setColor = (c, opts) => {
+        if (!isQuote) {
+            setBg({ active: c !== 'transparent', ...(c === 'transparent' ? {} : { custom_color: c }) }, opts)
+            return
+        }
         setInvitation((prev) => {
             const cur = prev[label]
             const none = c === 'transparent'
@@ -145,7 +157,10 @@ export const ModuleBar = ({ section, invitation, setInvitation, setSaved, onPick
                         <ImageMinus size={18} />
                     </button>
                 )}
+                {hasImage && <BotonRecortar path={isQuote ? 'quote.image.frames' : rutaFrames} src={image} onEncuadrar={onEncuadrar} />}
             </div>
+            {/* El menú de fondo ya está abierto: la mezcla va adentro, sin otro botón. */}
+            {hasImage && <ControlesMezcla path={isQuote ? 'quote.image.frames' : rutaFrames} src={image} invitation={invitation} setInvitation={setInvitation} setSaved={setSaved} />}
             {hasImage && (isQuote ? (
                 <EffectsControls
                     t={t}
@@ -160,6 +175,25 @@ export const ModuleBar = ({ section, invitation, setInvitation, setSaved, onPick
             ))}
         </div>
     )
+
+    const botonFondo = pop('fondo', (
+        <div className={styles.fondo}>
+            <div className={styles.fondoTabs}>
+                {TABS.map((k) => (
+                    <button key={k} type="button" className={styles.fondoTab} data-on={tab === k || undefined} onClick={() => setTab(k)}>
+                        {t(`build_editor.fondo_${k}`)}
+                    </button>
+                ))}
+            </div>
+            {tabBody}
+        </div>
+    ), (
+        <button type="button" className={styles.textBtn} data-on={open === 'fondo' || undefined}>
+            <span className={styles.swatch} data-empty={!preview || undefined} style={preview ?? undefined} />
+            {t('build_editor.fondo')}
+        </button>
+    ))
+    if (soloFondo) return botonFondo
 
     return (
         <div className={styles.bar} data-edit-keep data-text-bar>
@@ -181,23 +215,7 @@ export const ModuleBar = ({ section, invitation, setInvitation, setSaved, onPick
                     <span className={styles.divider} />
                 </>
             )}
-            {pop('fondo', (
-                <div className={styles.fondo}>
-                    <div className={styles.fondoTabs}>
-                        {TABS.map((k) => (
-                            <button key={k} type="button" className={styles.fondoTab} data-on={tab === k || undefined} onClick={() => setTab(k)}>
-                                {t(`build_editor.fondo_${k}`)}
-                            </button>
-                        ))}
-                    </div>
-                    {tabBody}
-                </div>
-            ), (
-                <button type="button" className={styles.textBtn} data-on={open === 'fondo' || undefined}>
-                    <span className={styles.swatch} data-empty={!preview || undefined} style={preview ?? undefined} />
-                    {t('build_editor.fondo')}
-                </button>
-            ))}
+            {botonFondo}
 
             {!quoteImage && (
                 <button type="button" className={styles.iconBtn} data-on={mod.inverted || undefined} title={t('build_menu.invert_color')} onClick={() => setMod({ inverted: !mod.inverted })}>

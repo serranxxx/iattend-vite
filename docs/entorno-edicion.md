@@ -66,6 +66,19 @@ En modo edición cada módulo va envuelto en `.editZone` (`invitation.module.css
 - Hover: borde punteado blanco. Seleccionada: borde sólido `#CDBEF7` con halo.
 - El dock y la barra de control se ven pero son inertes.
 
+## Dedo (iPad y celular): deslizar es scroll
+
+Con el dedo o el lápiz (`pointerType` distinto de mouse), lo que no está elegido
+nunca se arrastra: deslizar encima hace scroll, tocar lo elige y solo lo elegido
+se mueve. Vale para elementos sueltos, título y fecha de la portada, la Cita y
+los renglones (personas, momentos, avisos…). Con mouse se arrastra desde el
+primer intento. Regla en `iattend-events/src/helpers/toque.ts`; el CSS acompaña
+con `touch-action: none` solo en `[data-selected]`. Al agregar algo arrastrable,
+seguir las dos partes: si lleva `touch-action: none` siempre, bloquea el scroll.
+
+`touch-action: none` va en lo elegido **y en todo lo de adentro** (`[data-selected] *`):
+Safari no se lo pasa al campo de texto y arrastrar desde el texto hacía scroll.
+
 ## Textos editables sobre la pieza
 
 Todos pasan por `iattend-events/src/components/Invitation/EditableText.tsx`:
@@ -74,8 +87,14 @@ Todos pasan por `iattend-events/src/components/Invitation/EditableText.tsx`:
 |---|---|
 | Portada | Título y fecha son **bloques** con borde punteado siempre visible (como en Pop): un toque elige el bloque, **arrastrarlo** lo acomoda (título: los cuadrantes de la retícula 3×3 del panel → `cover.title.position.align_x/align_y`; fecha: arriba o abajo del título → `column_reverse`, el "Invertir" del panel), y con el título ya elegido otro toque entra a escribir (`cover.title.text.value`, Enter suelta el foco). Sin asas ni botones. |
 | Bienvenida | `greeting.title`, `greeting.description` |
+| Itinerario | `itinerary.title` y, en cada momento, `itinerary.object.N.name` / `.subtext` (lugar) / `.time` (tocar la hora abre su selector; se guarda "4:00 pm"). En los 12 estilos, con `Itinerary/MomentFields.tsx`: el primer toque elige el momento, el segundo escribe |
 | Frase | `quote.text.font.value` (con o sin imagen) |
-| Avisos | `notices.title`, `notices.notices.N` (uno por aviso) |
+| Avisos | `notices.title`, `notices.notices.N` (uno por aviso) y `notices.guide_label` (letrero del estilo Guía del invitado; vacío = "GUÍA DEL INVITADO" en el idioma de la invitación) |
+
+Un texto vacío enseña su guía (`placeholder`) solo en edición; Bienvenida y Frase
+vacías siguen saliendo en el editor (al invitado no). Los letreros fijos de los
+estilos (galería, avisos, paleta) están en `iattend-events/src/helpers/letreros.ts`,
+en los 6 idiomas del editor.
 
 Es un `contentEditable` donde **manda el DOM**: React pinta el HTML inicial una
 sola vez (`dangerouslySetInnerHTML` con un valor congelado) y el texto solo se
@@ -385,3 +404,29 @@ derecho la "T" abre su panel hacia la derecha.
 
 Momentos: el drawer **solo** se abre con "Detalles"; tocar la tarjeta la elige
 (borde, "Eliminar") y arrastrarla la reordena.
+
+## Posición exacta de los elementos sueltos (dic 2026)
+
+Un sticker, texto, forma o dibujo queda en el mismo lugar, respecto a su
+contenido, en el editor, en "Ver en vivo" y en la invitación publicada.
+
+- **Qué se guarda** (`decorations.<sección>[]`): `x`, `y` (centro) y `w` en % del
+  **ancho** de la sección, con `u: 'w'`. En la portada además `anc`
+  (`top` | `center` | `bottom`): desde qué orilla se mide `y`, porque su alto
+  cambia con la pantalla. Un elemento cerca del título o la fecha toma el ancla
+  de ese texto. Sin `u` es de antes: `y` en % del alto. El PDF no usa `u`.
+- **Cómo se pinta**: con algún elemento `u: 'w'`, la invitación se compone en un
+  lienzo de 390 px y se escala completa (`LienzoEscalado`,
+  `iattend-events/src/components/Invitation/layout/Lienzo.tsx`), así los
+  renglones son los mismos en todos los tamaños. Escala = ancho / 390, máximo
+  1.3 (`ESCALA_MAX`); en iPad y computadora va centrada. Con `transform`, no
+  `zoom`: Safari no escala el texto con `zoom`. El editor siempre trabaja a 390.
+  Dentro del lienzo no usar `vw` / `dvh`: van `var(--vw)` y `--alto-pantalla`.
+- **Controles de edición**: no deben ocupar alto (clase `edit_extra`). Uno que sí
+  ocupa lleva `data-edit-extra` y se descuenta al guardar.
+- **Invitaciones de antes**: se ven igual hasta que se editen. Al abrirlas, la
+  pieza convierte lo que se ve (`REMOTE_LAYERS_EXACTA` → `BuildPage`), sin
+  marcar cambios; se guarda con lo siguiente que se publique.
+- La capa (`section-layer.module.css` → `.layer`) no lleva `container-type`: en
+  iOS 18 y anteriores la portada tapaba todos sus elementos.
+- Reglas en `iattend-events/src/helpers/posicionElemento.ts`.
