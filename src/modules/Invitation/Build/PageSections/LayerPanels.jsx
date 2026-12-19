@@ -152,13 +152,14 @@ export const ElementsPanel = ({ invitation, setInvitation, setSaved, iconRequest
     // del momento.
     const itAssets = iconsItinerary.map((ic) => ({ id: `it-${ic.index}`, name: `it-${ic.index}`, tags: ['itinerario', 'itinerary'], it: ic }))
     const firstIcons = catalog.elements.findIndex((c) => c.kind === 'icon')
-    // Figuras justo después de Vectores (o al final del catálogo).
+    // Figuras justo antes de Íconos (en Todo y en los chips); sin Íconos, al
+    // principio del catálogo.
     const delCatalogo = catalog.elements.map((c, i) => (i === firstIcons ? { ...c, assets: [...c.assets, ...itAssets] } : c))
-    const trasVectores = delCatalogo.findIndex(esVectores) + 1 || delCatalogo.length
+    const antesDeIconos = Math.max(firstIcons, 0)
     const categories = [
-        ...delCatalogo.slice(0, trasVectores),
+        ...delCatalogo.slice(0, antesDeIconos),
         ...(conFiguras ? [CAT_FIGURAS] : []),
-        ...delCatalogo.slice(trasVectores),
+        ...delCatalogo.slice(antesDeIconos),
         ...CODE_CATEGORIES,
     ]
     // Entrando desde el ícono de un momento: directo a Íconos, arriba.
