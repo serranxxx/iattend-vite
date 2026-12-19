@@ -326,7 +326,7 @@ function filtroSombra(id, s, escala = 1) {
 const gradLuz = (id, t) => `<radialGradient id="${id}" cx="0.22" cy="0.12" r="1.15"><stop offset="0" stop-color="#fff" stop-opacity="${n(16 * t) / 100}"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${n(26 * t) / 100}"/></radialGradient>`
 
 // Lacre: cera con su sombra, borde abultado brillante y centro hundido por el sello.
-function lacreSvg(k, color, a, { tono, sombra }, x = 0, y = 0, escala = 1) {
+function lacreSvg(k, color, a, { tono, sombra, tx }, x = 0, y = 0, escala = 1) {
     const m = MATERIAL.lacre
     const t = tono / 100
     const s = sombra / 100
@@ -338,13 +338,22 @@ function lacreSvg(k, color, a, { tono, sombra }, x = 0, y = 0, escala = 1) {
         gradLuz(`${k}-ll`, t),
         `<clipPath id="${k}-lclip"><path d="${g.sil}"/></clipPath>`,
     ]
+    // Textura del lacre (la suya en el sobre; la de la figura en el sello suelto).
+    let textura = ''
+    if (tx?.on && tx.img) {
+        defs.push(`<pattern id="${k}-ltxp" patternUnits="userSpaceOnUse" width="180" height="180"><image href="${esc(tx.img)}" x="0" y="0" width="180" height="180" preserveAspectRatio="xMidYMid slice"/></pattern>`)
+        textura = `<rect width="300" height="300" fill="url(#${k}-ltxp)" opacity="${n(tx.op) / 100}" style="mix-blend-mode:${tx.blend}" clip-path="url(#${k}-lclip)"/>`
+    } else if (tx?.on) {
+        defs.push(`<filter id="${k}-ltx" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>`)
+        textura = `<rect width="300" height="300" filter="url(#${k}-ltx)" opacity="${n(tx.op) / 100}" style="mix-blend-mode:multiply" clip-path="url(#${k}-lclip)"/>`
+    }
     const linea = a?.lineas ? `<path d="${g.lineas[0].d}" fill="none" stroke="${a.line}" stroke-opacity="${n(a.lineaOp * 0.6) / 100}" stroke-width="1.4"/>` : ''
     return `<defs>${defs.join('')}</defs><g transform="translate(${n(x)} ${n(y)}) scale(${n(escala * 1000) / 1000})">`
         + (s ? `<path d="${g.sil}" fill="#000" filter="url(#${k}-lsh)"/>` : '')
         + `<g filter="url(#${k}-lr)"><path d="${g.sil}" fill="${color}"/></g>`
         + `<rect width="300" height="300" fill="url(#${k}-ll)" clip-path="url(#${k}-lclip)"/>`
         + `<g filter="url(#${k}-lh)"><path d="${g.hundido}" fill="${color}"/></g>`
-        + `<path d="${g.hundido}" fill="#000" fill-opacity="${n(10 * t) / 100}"/>${linea}</g>`
+        + `<path d="${g.hundido}" fill="#000" fill-opacity="${n(10 * t) / 100}"/>${textura}${linea}</g>`
 }
 
 // El <svg> completo, como texto. `uid` hace únicos los ids (varias figuras
@@ -361,10 +370,16 @@ export const figuraSvg = (it, { uid = 'f', edicion = false, etiqueta } = {}) => 
     const H = f.H
     const fill = g.hueco ? ' fill-rule="evenodd" clip-rule="evenodd"' : ''
     const opLinea = a.lineas ? n(a.lineaOp) / 100 : 0
+    // Voltear: se voltean las formas una por una, nunca el <svg> ni un grupo con
+    // filtro (Chrome pinta negros los filtros de luz bajo un espejo). Así la luz
+    // sigue de arriba a la izquierda, el sello no se voltea y "Foto" se lee.
+    const espejo = { x: it?.flipX === true, y: it?.flipY === true }
+    const mir = espejo.x || espejo.y ? `matrix(${espejo.x ? -1 : 1} 0 0 ${espejo.y ? -1 : 1} ${espejo.x ? W : 0} ${espejo.y ? H : 0})` : ''
+    const tf = (antes = '') => ((antes || mir) ? ` transform="${[antes, mir].filter(Boolean).join(' ')}"` : '')
 
     const nombre = etiqueta ?? f.es
     const abre = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-M} ${-M} ${W + 2 * M} ${H + 2 * M}" width="100%" height="100%" role="img" aria-label="${esc(nombre)}" style="display:block;overflow:visible">`
-    if (f.id === 'sello') return `${abre}${lacreSvg(k, a.color, a, { tono: a.tono, sombra: a.sombra, textura: a.textura })}</svg>`
+    if (f.id === 'sello') return `${abre}${lacreSvg(k, a.color, a, { tono: a.tono, sombra: a.sombra, tx: { on: a.textura, img: a.texturaImg, op: a.texturaOp, blend: a.texturaBlend } })}</svg>`
 
     const defs = [
         s ? filtroSombra(`${k}-sh`, s) : '',
@@ -372,28 +387,29 @@ export const figuraSvg = (it, { uid = 'f', edicion = false, etiqueta } = {}) => 
         `<filter id="${k}-tx" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>`,
         gradLuz(`${k}-luz`, t),
         `<filter id="${k}-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${n(3 + 7 * s)}"/></filter>`,
-        `<clipPath id="${k}-clip"><path d="${g.sil}"${fill}/></clipPath>`,
+        `<clipPath id="${k}-clip"><path d="${g.sil}"${fill}${tf()}/></clipPath>`,
     ]
     const tile = n(Math.max(W, H) * 0.6)
     if (a.textura && a.texturaImg) defs.push(`<pattern id="${k}-txp" patternUnits="userSpaceOnUse" width="${tile}" height="${tile}"><image href="${esc(a.texturaImg)}" x="0" y="0" width="${tile}" height="${tile}" preserveAspectRatio="xMidYMid slice"/></pattern>`)
-    if (g.bolsillo) defs.push(`<clipPath id="${k}-clip2"><path d="${g.bolsillo}"/></clipPath>`)
-    if (g.foto) defs.push(`<clipPath id="${k}-foto"><path d="${g.foto.recorte}"/></clipPath>`)
+    if (g.bolsillo) defs.push(`<clipPath id="${k}-clip2"><path d="${g.bolsillo}"${tf()}/></clipPath>`)
+    if (g.foto) defs.push(`<clipPath id="${k}-foto"><path d="${g.foto.recorte}"${tf()}/></clipPath>`)
 
     const luz = (clip) => `<rect x="0" y="0" width="${W}" height="${H}" fill="url(#${k}-luz)" clip-path="url(#${clip})"/>`
         + (!a.textura ? ''
             : a.texturaImg ? `<rect x="0" y="0" width="${W}" height="${H}" fill="url(#${k}-txp)" opacity="${n(a.texturaOp) / 100}" style="mix-blend-mode:${a.texturaBlend}" clip-path="url(#${clip})"/>`
             : `<rect x="0" y="0" width="${W}" height="${H}" filter="url(#${k}-tx)" opacity="${n(a.texturaOp) / 100}" style="mix-blend-mode:multiply" clip-path="url(#${clip})"/>`)
-    const pieza = (d, extra = '') => `<g filter="url(#${k}-lit)">${extra}<path d="${d}" fill="${a.color}"${fill}/></g>`
+    const pieza = (d, extra = '') => `<g filter="url(#${k}-lit)">${extra}<path d="${d}" fill="${a.color}"${fill}${tf()}/></g>`
     const sombraDe = (inner) => (s ? `<g filter="url(#${k}-sh)">${inner}</g>` : '')
 
     const foto = () => {
         if (!g.foto) return ''
-        const h = g.foto
+        // El hueco volteado (la foto en sí no se voltea).
+        const h = { ...g.foto, x: espejo.x ? W - g.foto.x - g.foto.w : g.foto.x, y: espejo.y ? H - g.foto.y - g.foto.h : g.foto.y }
         const img = it?.foto
             ? (() => { const r = rectFoto(h, it.frame); return `<image href="${esc(it.foto)}" x="${n(r.x)}" y="${n(r.y)}" width="${n(r.w)}" height="${n(r.h)}" preserveAspectRatio="xMidYMid slice"/>` })()
             : `<rect x="${h.x}" y="${h.y}" width="${h.w}" height="${h.h}" fill="#D9D0BF"/>`
         return `<g clip-path="url(#${k}-foto)">${img}</g>`
-            + (!it?.foto && edicion ? `<text x="${n(h.x + h.w / 2)}" y="${n(f.id === 'sobreAbierto' ? 300 : h.y + h.h / 2)}" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="30" fill="#6E6553">Foto</text>` : '')
+            + (!it?.foto && edicion ? `<text x="${n(h.x + h.w / 2)}" y="${n(f.id === 'sobreAbierto' ? (espejo.y ? H - 300 : 300) : h.y + h.h / 2)}" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="30" fill="#6E6553">Foto</text>` : '')
     }
 
     // Líneas grabadas: surco con su sombra arriba-izq. y filo de luz abajo-der.
@@ -402,29 +418,29 @@ export const figuraSvg = (it, { uid = 'f', edicion = false, etiqueta } = {}) => 
         const dash = estilo === 'puntos' ? ' stroke-dasharray="0.5 6" stroke-linecap="round"'
             : estilo === 'guiones' ? ' stroke-dasharray="10 7" stroke-linecap="round"' : ''
         const op = opLinea
-        return `<path d="${l.d}" fill="none" stroke="#000" stroke-opacity="${n(op * (0.2 + 0.4 * t) * 100) / 100}" stroke-width="2" transform="translate(-0.8 -0.8)"${dash}/>`
-            + `<path d="${l.d}" fill="none" stroke="#fff" stroke-opacity="${n(op * 0.22 * t * 100) / 100}" stroke-width="1.6" transform="translate(0.9 0.9)"${dash}/>`
-            + `<path d="${l.d}" fill="none" stroke="${a.line}" stroke-opacity="${op}" stroke-width="1.5"${dash}/>`
+        return `<path d="${l.d}" fill="none" stroke="#000" stroke-opacity="${n(op * (0.2 + 0.4 * t) * 100) / 100}" stroke-width="2"${tf('translate(-0.8 -0.8)')}${dash}/>`
+            + `<path d="${l.d}" fill="none" stroke="#fff" stroke-opacity="${n(op * 0.22 * t * 100) / 100}" stroke-width="1.6"${tf('translate(0.9 0.9)')}${dash}/>`
+            + `<path d="${l.d}" fill="none" stroke="${a.line}" stroke-opacity="${op}" stroke-width="1.5"${tf()}${dash}/>`
     }).join('')
 
-    const sombreados = (g.encima ?? []).map((e) => `<path d="${e.d}" fill="${e.c}" fill-opacity="${e.o}" clip-path="url(#${k}-clip)"/>`).join('')
-    const pliegues = (lista, clip) => (lista ?? []).map((d) => `<path d="${d}" fill="none" stroke="#000" stroke-opacity="${n((0.12 + 0.2 * t) * 100) / 100}" stroke-width="2.2" clip-path="url(#${clip})"/>`
-        + `<path d="${d}" fill="none" stroke="#fff" stroke-opacity="${n(14 * t) / 100}" stroke-width="1" transform="translate(0 1.6)" clip-path="url(#${clip})"/>`).join('')
+    const sombreados = (g.encima ?? []).map((e) => `<path d="${e.d}" fill="${e.c}" fill-opacity="${e.o}" clip-path="url(#${k}-clip)"${tf()}/>`).join('')
+    const pliegues = (lista, clip) => (lista ?? []).map((d) => `<path d="${d}" fill="none" stroke="#000" stroke-opacity="${n((0.12 + 0.2 * t) * 100) / 100}" stroke-width="2.2" clip-path="url(#${clip})"${tf()}/>`
+        + `<path d="${d}" fill="none" stroke="#fff" stroke-opacity="${n(14 * t) / 100}" stroke-width="1"${tf('translate(0 1.6)')} clip-path="url(#${clip})"/>`).join('')
     // Capa encima (solapa): sombra difusa sobre el cuerpo y su propio relieve.
-    const capas = (g.capas ?? []).map((c) => `<path d="${c.d}" fill="#000" fill-opacity="${n((0.18 + 0.3 * s) * 100) / 100}" filter="url(#${k}-blur)" transform="translate(0 ${c.sombraY ?? 6})" clip-path="url(#${k}-clip)"/>`
-        + `${pieza(c.d)}<path d="${c.d}" fill="url(#${k}-luz)"/>`).join('')
-    const abajo = (g.abajo ?? []).map((e) => `<path d="${e.d}" fill="${e.c}" fill-opacity="${e.o}"/>`).join('')
+    const capas = (g.capas ?? []).map((c) => `<path d="${c.d}" fill="#000" fill-opacity="${n((0.18 + 0.3 * s) * 100) / 100}" filter="url(#${k}-blur)"${tf(`translate(0 ${c.sombraY ?? 6})`)} clip-path="url(#${k}-clip)"/>`
+        + `${pieza(c.d)}<path d="${c.d}" fill="url(#${k}-luz)"${tf()}/>`).join('')
+    const abajo = (g.abajo ?? []).map((e) => `<path d="${e.d}" fill="${e.c}" fill-opacity="${e.o}"${tf()}/>`).join('')
 
     let cuerpo
     if (g.bolsillo) {
         // Sobre abierto: sobre y solapa → forro con foto → bolsillo (con su sombra) → lacre.
         const r = 46
-        cuerpo = sombraDe(`<path d="${g.sil}"/>`) + pieza(g.sil) + luz(`${k}-clip`) + sombreados + foto()
-            + `<path d="${g.bolsillo}" fill="#000" fill-opacity="${n((0.2 + 0.3 * s) * 100) / 100}" filter="url(#${k}-blur)" transform="translate(0 -3)"/>`
+        cuerpo = sombraDe(`<path d="${g.sil}"${tf()}/>`) + pieza(g.sil) + luz(`${k}-clip`) + sombreados + foto()
+            + `<path d="${g.bolsillo}" fill="#000" fill-opacity="${n((0.2 + 0.3 * s) * 100) / 100}" filter="url(#${k}-blur)"${tf('translate(0 -3)')}/>`
             + pieza(g.bolsillo) + luz(`${k}-clip2`) + pliegues(g.pliegues, `${k}-clip2`)
-            + (a.sello ? lacreSvg(`${k}-s`, a.colorSello, null, { tono: a.selloTono, sombra: a.selloSombra, textura: a.selloTextura }, 300 - r, 600 - r, r / 150) : '')
+            + (a.sello ? lacreSvg(`${k}-s`, a.colorSello, null, { tono: a.selloTono, sombra: a.selloSombra, tx: { on: a.selloTextura, img: a.selloTexturaImg, op: a.selloTexturaOp, blend: a.selloTexturaBlend } }, 300 - r, espejo.y ? H - 600 - r : 600 - r, r / 150) : '')
     } else {
-        cuerpo = foto() + sombraDe(`${abajo}<path d="${g.sil}"${fill}/>`)
+        cuerpo = foto() + sombraDe(`${abajo}<path d="${g.sil}"${fill}${tf()}/>`)
             + pieza(g.sil, abajo) + luz(`${k}-clip`) + sombreados + pliegues(g.pliegues, `${k}-clip`) + capas + lineas
     }
     return `${abre}<defs>${defs.join('')}</defs>${cuerpo}</svg>`
