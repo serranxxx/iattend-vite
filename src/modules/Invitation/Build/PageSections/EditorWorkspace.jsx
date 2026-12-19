@@ -663,6 +663,9 @@ export const EditorWorkspace = ({
     useEffect(() => {
         if (!toolOpen || activeTool !== 'uploads') setMediaRequest(null)
     }, [toolOpen, activeTool])
+    // La foto de una figura se sigue eligiendo hasta cambiar de elemento o de ajuste.
+    const soltarPersistente = () => setMediaRequest((r) => (r?.persistente ? null : r))
+    useEffect(() => { soltarPersistente() }, [selectedLayer?.id])
 
     // ⌘V con una imagen (en el editor o dentro de la pieza, que manda el
     // archivo): se sube y entra como sticker a la sección que se ve.
@@ -731,7 +734,8 @@ export const EditorWorkspace = ({
             acciones={accionesElemento}
             onRecortar={elementoConBarra.kind === 'sticker' ? () => recortar(elementoConBarra.id) : null}
             conFundir={elementoConBarra.kind === 'sticker' || elementoConBarra.kind === 'figura' || (elementoConBarra.kind === 'icon' && Boolean(elementoConBarra.vector))}
-            onFotoFigura={elementoConBarra.kind === 'figura' ? () => mediaSider.open({ invitationID, handleImage: (url) => url && patchItem({ foto: url, frame: null }) }) : null}
+            onFotoFigura={elementoConBarra.kind === 'figura' ? () => mediaSider.open({ invitationID, persistente: true, handleImage: (url) => url && patchItem({ foto: url, frame: null }) }) : null}
+            onAjuste={soltarPersistente}
         />
         ) : ts ? (
         <TextBar

@@ -100,7 +100,9 @@ export const UploadsPanel = ({ invitation, invitationID, mediaRequest, clearMedi
     useEffect(() => { setSource('uploads') }, [mediaRequest?.n])
     const apply = (url) => {
         mediaRequest.handleImage?.(url, 0, mediaRequest.id)
-        clearMedia?.()
+        // `persistente` (la foto de una figura): se queda eligiendo; cada clic
+        // cambia la foto hasta salir a otro ajuste o herramienta.
+        if (!mediaRequest.persistente) clearMedia?.()
     }
     const [files, setFiles] = useState({ photos: [], pngs: [], vectors: [], videos: [] })
     const [loading, setLoading] = useState(true)

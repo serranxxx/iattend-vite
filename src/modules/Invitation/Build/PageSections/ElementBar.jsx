@@ -164,7 +164,7 @@ const CuadroPuntos = () => (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeDasharray="0.1 4.2" aria-hidden><rect x="4" y="4" width="16" height="16" rx="3" /></svg>
 )
 
-export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCapa = null, puedeCapa = null, acciones: deLaPieza = null, onRecortar = null, conFundir = false, onFotoFigura = null, group = null, pieceWidth = 390, soloAcciones = false, popExterno = null, openExterno = null }) => {
+export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCapa = null, puedeCapa = null, acciones: deLaPieza = null, onRecortar = null, conFundir = false, onFotoFigura = null, onAjuste = null, group = null, pieceWidth = 390, soloAcciones = false, popExterno = null, openExterno = null }) => {
     const { t } = useTranslation()
     const { fonts: activeFonts } = useFonts()
     const fontOptions = activeFonts.length ? activeFonts : fallbackFonts
@@ -172,6 +172,8 @@ export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCa
     // Ajuste que transforma la barra hasta "Listo" (o Esc): null | 'esquinas' | 'capas'.
     const [modo, setModo] = useState(null)
     useEffect(() => { setOpen(null); setModo(null) }, [item.id])
+    // Abrir otro ajuste de la barra (avisa, p. ej., para dejar de elegir la foto).
+    useEffect(() => { if (open || modo) onAjuste?.() }, [open, modo])
     useEffect(() => {
         if (!modo) return
         const onKey = (e) => { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); setModo(e.key === 'Escape' ? (PADRE[modo] ?? null) : null); setOpen(null) } }
