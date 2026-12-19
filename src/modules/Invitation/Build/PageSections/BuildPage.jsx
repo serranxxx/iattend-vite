@@ -295,6 +295,14 @@ export const BuildPage = () => {
     const [invitation, setInvitation] = useState(null)
     const [plan, setPlan] = useState(null)
     const [saved, setSaved] = useState(true);
+    // Recargar o cerrar la pestaña con cambios sin guardar: el navegador
+    // pregunta antes (sin esto se perdían, p. ej. el color de un título).
+    useEffect(() => {
+        if (saved) return undefined
+        const avisar = (e) => { e.preventDefault(); e.returnValue = '' }
+        window.addEventListener('beforeunload', avisar)
+        return () => window.removeEventListener('beforeunload', avisar)
+    }, [saved])
     // Entorno de edición: false = lienzo editable (EditCanvas); true = la pieza
     // dentro del teléfono, como la ve el invitado. Ver docs/entorno-edicion.md.
     const [live, setLive] = useState(false)
