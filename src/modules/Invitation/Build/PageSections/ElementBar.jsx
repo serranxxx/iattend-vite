@@ -171,7 +171,10 @@ export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCa
     const [open, setOpen] = useState(null)
     // Ajuste que transforma la barra hasta "Listo" (o Esc): null | 'esquinas' | 'capas'.
     const [modo, setModo] = useState(null)
-    useEffect(() => { setOpen(null); setModo(null) }, [item.id])
+    // Texto que también es elemento: qué herramientas enseña la fila (se
+    // recuerda mientras siga elegido el mismo elemento).
+    const [modoBarra, setModoBarra] = useState('texto')
+    useEffect(() => { setOpen(null); setModo(null); setModoBarra('texto') }, [item.id])
     // Abrir otro ajuste de la barra (avisa, p. ej., para dejar de elegir la foto).
     useEffect(() => { if (open || modo) onAjuste?.() }, [open, modo])
     useEffect(() => {
@@ -451,9 +454,22 @@ export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCa
     return (
         <div ref={barraRef} className={styles.bar} data-edit-keep data-text-bar>
             {multi && <span className={styles.barCount}>{t('side_events.stickers_selected', { n: group.count })}</span>}
-            {/* Texto suelto: la barra de texto completa va primero (prefijo). */}
-            {prefijo}
-            {prefijo && <span className={styles.divider} />}
+            {/* Texto suelto (texto que también es elemento): selector Texto | Objeto
+                que cambia toda la fila entre la barra de texto (prefijo) y las
+                herramientas del elemento. */}
+            {prefijo && (
+                <>
+                    <span className={styles.modoBarra} role="tablist" data-tema-propio>
+                        {['texto', 'objeto'].map((m) => (
+                            <button key={m} type="button" role="tab" aria-selected={modoBarra === m} className={styles.modoBarraBtn} data-on={modoBarra === m || undefined} onClick={() => { setOpen(null); setModoBarra(m) }}>
+                                {t(`build_editor.eb_modo_${m}`)}
+                            </button>
+                        ))}
+                    </span>
+                    <span className={styles.divider} />
+                </>
+            )}
+            {prefijo && modoBarra === 'texto' ? prefijo : (<>
             {/* Botón con link (PDF): texto y link, fondo, texto, borde y estilo. */}
             {isBoton && (
                 <>
@@ -734,6 +750,7 @@ export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCa
             )}
 
             {acciones}
+            </>)}
         </div>
     )
 }

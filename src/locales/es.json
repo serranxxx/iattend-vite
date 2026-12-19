@@ -4025,7 +4025,9 @@
     "sep_ancho": "Ancho",
     "crop_zoom_corto": "Zoom",
     "espacio": "Espacio en blanco",
-    "espacio_quitar": "Quitar el espacio y sus elementos"
+    "espacio_quitar": "Quitar el espacio y sus elementos",
+    "eb_modo_texto": "Texto",
+    "eb_modo_objeto": "Objeto"
   },
   "pops_inicio": {
     "see_all": "Ver todos →",
