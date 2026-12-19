@@ -13,6 +13,7 @@ const GIFT_STYLES = [
     { id: '1e', name: 'Baraja' },
     { id: '1f', name: 'Girar tarjeta' },
     { id: '1h', name: 'Caja de regalo' },
+    { id: '1l', name: 'Lluvia de sobres' },
 ]
 
 const CARDS = ['#E0047F', '#1464C8', '#232E3B']
@@ -50,6 +51,15 @@ const Sample = ({ id, box, ink, accent }) => {
                 {CARDS.map((c, i) => <i key={c} className={styles.cardSm} style={{ background: c, top: 4 + i * 7, transform: `rotate(${-6 + i * 6}deg)` }} />)}
                 <i className={styles.box} style={{ background: box }} />
                 <i className={styles.lid} style={{ background: box }}><b style={{ background: accent }} /></i>
+            </span>
+        )
+        case '1l': return (
+            <span className={styles.stage}>
+                {[[4, 2, -18], [30, 0, 14], [58, 4, -8], [16, 14, 24], [48, 16, -22]].map(([l, t, r], i) => (
+                    <i key={i} className={styles.mini} style={{ left: l, top: t, transform: `rotate(${r}deg)`, background: i % 2 ? accent : box }} />
+                ))}
+                <i className={styles.envelope} style={{ background: box }} />
+                <i className={styles.seal} style={{ background: accent }} />
             </span>
         )
         default: return null
