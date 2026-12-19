@@ -703,7 +703,7 @@ export const EditorWorkspace = ({
     }, [toolOpen, activeTool])
     // La foto de una figura se sigue eligiendo hasta cambiar de elemento o de ajuste.
     const soltarPersistente = () => setMediaRequest((r) => (r?.persistente ? null : r))
-    useEffect(() => { soltarPersistente() }, [selectedLayer?.id])
+    useEffect(() => { soltarPersistente() }, [selectedLayer?.id, fieldBar])
 
     // ⌘V con una imagen (en el editor o dentro de la pieza, que manda el
     // archivo): se sube y entra como sticker a la sección que se ve.
@@ -830,7 +830,8 @@ export const EditorWorkspace = ({
                 invitation={invitation}
                 setInvitation={setInvitation}
                 setSaved={setSaved}
-                onPickImage={(type, handleImage) => mediaSider.open({ type, invitationID, handleImage })}
+                // Cada clic en Subidos agrega otra, hasta cerrar el aviso o cambiar de barra.
+                onPickImage={(type, handleImage) => mediaSider.open({ type, invitationID, handleImage, persistente: true })}
                 onEncuadrar={encuadrar}
             />
         ) : fieldBar === 'dress_colors' ? (
