@@ -198,9 +198,9 @@ export const ElementsPanel = ({ invitation, setInvitation, setSaved, iconRequest
                     className={`${styles.artCell} ${styles.figuraCell}`}
                     title={en ? asset.name_en : asset.name}
                     {...off}
-                    onPointerDown={(e) => arrastrar(e, itemFigura(asset.fig))}
+                    onPointerDown={(e) => arrastrar(e, figuraConPaleta(asset.fig, invitation?.generals?.colors))}
                 >
-                    <FiguraMuestra fig={asset.fig} />
+                    <FiguraMuestra fig={asset.fig} colors={invitation?.generals?.colors} />
                 </div>
             )
         }
@@ -513,8 +513,29 @@ export const StickersPanel = ({ invitation, invitationID }) => {
     )
 }
 
-// Miniatura de una figura del panel (el mismo SVG de la pieza, con sus valores de inicio).
-const FiguraMuestra = ({ fig }) => {
-    const html = useMemo(() => figuraSvg(itemFigura(fig), { uid: `muestra-${fig}`, edicion: true }), [fig])
+// Figuras con los colores de la invitación (Acentos, Contrastes y Fondo de la
+// paleta): igual en la miniatura y en la que se arrastra a la pieza. El papel
+// rasgado se queda blanco.
+const ROL_FIGURA = { placa: 'actions', etiqueta: 'actions', insignia: 'actions', medallon: 'actions', boleto: 'actions', concava: 'secondary', sobre: 'secondary', sobreAbierto: 'secondary', arco: 'secondary', sello: 'actions', colgante: 'primary' }
+const esColor = (c) => typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c)
+const figuraConPaleta = (fig, colors) => {
+    const it = itemFigura(fig)
+    const rol = ROL_FIGURA[fig]
+    if (!rol || !colors) return it
+    const color = esColor(colors[rol]) ? colors[rol] : it.color
+    const fondo = esColor(colors.primary) ? colors.primary : null
+    return {
+        ...it,
+        color,
+        // Las líneas, del fondo de la invitación (sobre una figura del fondo, del contraste).
+        ...(fig !== 'sello' && (rol === 'primary' ? esColor(colors.secondary) : fondo) ? { line: rol === 'primary' ? colors.secondary : fondo } : {}),
+        ...(it.sello && esColor(colors.actions) ? { colorSello: colors.actions } : {}),
+    }
+}
+
+// Miniatura de una figura del panel (el mismo SVG de la pieza).
+const FiguraMuestra = ({ fig, colors }) => {
+    const clave = JSON.stringify(colors ?? null)
+    const html = useMemo(() => figuraSvg(figuraConPaleta(fig, colors), { uid: `muestra-${fig}`, edicion: true }), [fig, clave])
     return <span className={styles.figuraMuestra} dangerouslySetInnerHTML={{ __html: html }} />
 }
