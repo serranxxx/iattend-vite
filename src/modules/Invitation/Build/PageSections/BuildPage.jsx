@@ -30,6 +30,12 @@ import { translateInvitation } from '../../../../helpers/services/translationApi
 import { sha1 } from '../../../../helpers/services/sha1'
 import { useLia } from '../../../../context/LiaContext'
 
+// Autoguardado de la invitación (opcional): ver "Autoguardado" en el componente.
+const CLAVE_AUTOGUARDADO = 'iattend_autoguardado_invitacion'
+const AUTOGUARDADO_MS = 5000
+const AUTOGUARDADO_MAX_MS = 30000
+const WALLET_MS = 60000
+
 // Mismo mirror dev<->prod que ya usa el resto de este archivo (cover/quote/
 // dresscode/gallery), factorizado para poder aplicarlo también al contenido
 // traducido (que llega/se guarda siempre en forma "prod", igual que invitations.data).
@@ -157,6 +163,7 @@ const mergeSourceIntoTranslation = (translationContent, newSource) => {
     }
     if (result.notices && t.notices) {
         if (t.notices.title !== undefined) result.notices.title = t.notices.title
+        if (t.notices.guide_label !== undefined) result.notices.guide_label = t.notices.guide_label
         if (result.notices.notices && result.notices.notices.length === t.notices.notices?.length) {
             result.notices.notices = result.notices.notices.map((n, i) => ({
                 ...n,
@@ -280,6 +287,7 @@ export const BuildPage = () => {
     const [coverUpdated, setCoverUpdated] = useState(false)
     const [copy, setCopy] = useState(null)
     const [currentSection, setCurrentSection] = useState(1)
+    const [espacioElegido, setEspacioElegido] = useState(null)
     const [messageApi, contextHolder] = message.useMessage();
     const [onHide, setOnHide] = useState(() => window.innerWidth <= 750)
     const [device, setDevice] = useState('ios')
@@ -423,6 +431,27 @@ export const BuildPage = () => {
             if (field === 'date') el.parentElement?.querySelector('.ant-picker input')?.click()
         }, 120)
     }
+
+    // Elementos puestos antes de la posición exacta: la pieza los mide al abrir
+    // y aquí cambian su `y` (mismo lugar, otra unidad). No es un cambio del
+    // organizador: sin historial ni "sin guardar"; se va con lo que publique.
+    useEffect(() => {
+        const onExacta = ({ detail: { section, items } }) => {
+            const porId = new Map((items ?? []).map((it) => [it.id, it]))
+            const convertir = (inv) => {
+                const lista = inv?.decorations?.[section]
+                if (!lista?.some((it) => it.u !== 'w' && porId.has(it.id))) return inv
+                return {
+                    ...inv,
+                    decorations: { ...inv.decorations, [section]: lista.map((it) => (it.u !== 'w' && porId.has(it.id) ? { ...it, ...porId.get(it.id) } : it)) },
+                }
+            }
+            if (!activeLang) setCopy(convertir)
+            else setTranslations((prev) => (prev[activeLang] ? { ...prev, [activeLang]: { ...prev[activeLang], content: convertir(prev[activeLang].content) } } : prev))
+        }
+        window.addEventListener('iattend-layers-exacta', onExacta)
+        return () => window.removeEventListener('iattend-layers-exacta', onExacta)
+    }, [activeLang])
 
     const onCanvasBlur = () => {
         setSelectedField(null)
@@ -702,7 +731,11 @@ export const BuildPage = () => {
     }
 
     const selectSection = (type) => {
-        const item = buttons.find((b) => b.type === type)
+        // Espacio en blanco (`espacio_<sección>`): no es un módulo del menú;
+        // se guarda aparte y el menú se queda en su módulo.
+        const esEspacio = typeof type === 'string' && type.startsWith('espacio_')
+        setEspacioElegido(esEspacio ? type : null)
+        const item = buttons.find((b) => b.type === (esEspacio ? type.slice(8) : type))
         if (!item) return
         setCurrentSection(item.value)
         setPositionY(item.type)
@@ -749,7 +782,10 @@ export const BuildPage = () => {
     }
 
     // Núcleo compartido del guardado en español (lo llaman onWriteChanges, onSaveChanges y el modal)
-    const proceedWithSpanishSave = async (type) => {
+    // `silencioso` (autoguardado): sin avisos y sin refrescar los pases de
+    // Wallet en cada guardado (se agenda uno después, ver avisarWallet).
+    const proceedWithSpanishSave = async (type, { silencioso = false } = {}) => {
+        const enviada = copy
         const savedInvitation = withProdShape(copy)
         try {
             if (type === 'write') {
@@ -758,25 +794,32 @@ export const BuildPage = () => {
                     { id, data: savedInvitation },
                     { headers: await supabaseAuthHeaders() }
                 )
-                messageApi.info(t('buttons_menu.msg_written'))
+                if (!silencioso) messageApi.info(t('buttons_menu.msg_written'))
             } else {
                 const { error } = await supabase.rpc('publish_invitation', {
                     p_invitation_id: id,
                     p_data: savedInvitation,
                 })
-                if (error) { console.error('Error actualizando:', error); messageApi.error(t('buttons_menu.msg_save_error')); return }
-                messageApi.success(t('buttons_menu.msg_saved'))
+                if (error) {
+                    console.error('Error actualizando:', error)
+                    if (silencioso) throw error
+                    messageApi.error(t('buttons_menu.msg_save_error'))
+                    return
+                }
+                if (!silencioso) messageApi.success(t('buttons_menu.msg_saved'))
                 // Los pases de Apple Wallet que ya tienen los invitados se
                 // actualizan (foto, título, direcciones, horario). Sin esperar.
-                axios.post(`${import.meta.env.VITE_API_URL}/api/wallet/actualizar`, { kind: 'invitacion', eventoId: id }).catch(() => {})
+                avisarWallet(silencioso)
             }
-            setSaved(true)
+            // Si algo cambió mientras se guardaba, sigue pendiente (el
+            // autoguardado lo vuelve a guardar).
+            if (copyRef.current === enviada) setSaved(true)
             lastSavedTextsRef.current = extractTextFields(copy)
             await syncTranslationsToNewSource(savedInvitation)
         } catch (error) {
             console.error('Error guardando:', error.response?.data || error.message)
             // Sin esto el botón no decía nada: el error solo salía en la consola.
-            messageApi.error(t('buttons_menu.msg_save_error'))
+            if (!silencioso) messageApi.error(t('buttons_menu.msg_save_error'))
             throw error
         }
     }
@@ -822,6 +865,104 @@ export const BuildPage = () => {
 
         await proceedWithSpanishSave('save')
     }
+
+    // ── Autoguardado (opcional, apagado de entrada) ──
+    // En la invitación guardar = publicar (los invitados lo ven y queda una
+    // versión en invitation_versions), por eso es opcional: se prende en el
+    // menú de Publicar del header y se recuerda en este navegador
+    // (CLAVE_AUTOGUARDADO). Como en los Pops: AUTOGUARDADO_MS después del
+    // último cambio y, editando sin parar, a lo más AUTOGUARDADO_MAX_MS desde
+    // el primero. No toca a los pases de Wallet en cada guardado: los refresca
+    // WALLET_MS después del último (y al salir).
+    const copyRef = useRef(copy)
+    useEffect(() => { copyRef.current = copy }, [copy])
+    const [autoguardado, setAutoguardado] = useState(() => localStorage.getItem(CLAVE_AUTOGUARDADO) === '1')
+    const cambiarAutoguardado = (on) => {
+        setAutoguardado(on)
+        localStorage.setItem(CLAVE_AUTOGUARDADO, on ? '1' : '0')
+        // Encenderlo con cambios pendientes guarda de inmediato.
+        if (on && !saved) setTimeout(() => autoRef.current?.(), 0)
+        if (!on) setEstadoAuto('guardado')
+    }
+    const [estadoAuto, setEstadoAuto] = useState('guardado')
+    const walletTimer = useRef(null)
+    const avisarWallet = (despues) => {
+        clearTimeout(walletTimer.current)
+        const enviar = () => { walletTimer.current = null; axios.post(`${import.meta.env.VITE_API_URL}/api/wallet/actualizar`, { kind: 'invitacion', eventoId: id }).catch(() => {}) }
+        if (despues) walletTimer.current = setTimeout(enviar, WALLET_MS)
+        else enviar()
+    }
+    // Al salir del editor, el que quedó pendiente se manda ya.
+    useEffect(() => () => {
+        if (!walletTimer.current) return
+        clearTimeout(walletTimer.current)
+        axios.post(`${import.meta.env.VITE_API_URL}/api/wallet/actualizar`, { kind: 'invitacion', eventoId: id }).catch(() => {})
+    }, [id])
+    const autoRef = useRef(null)
+    useEffect(() => {
+        autoRef.current = async () => {
+            if (saved || guardandoRef.current || translationWarning) return
+            // Con traducciones y textos cambiados, Publicar pregunta qué hacer
+            // con ellas: eso no se decide solo. Queda pendiente.
+            if (!activeLang && lastSavedTextsRef.current !== extractTextFields(copy) && Object.keys(translations).length > 0) return
+            guardandoRef.current = true
+            setEstadoAuto('guardando')
+            try {
+                if (activeLang) {
+                    const enviada = copy
+                    await onSaveTranslation(activeLang)
+                    if (copyRef.current === enviada) setSaved(true)
+                } else {
+                    await proceedWithSpanishSave(session?.user?.role === 'Administration' ? 'write' : 'save', { silencioso: true })
+                }
+                setEstadoAuto('guardado')
+            } catch {
+                setEstadoAuto('error')
+            } finally {
+                guardandoRef.current = false
+            }
+        }
+    })
+    const primerCambio = useRef(null)
+    useEffect(() => {
+        // Tras un error no reintenta solo: la píldora dice "Reintentar".
+        if (!autoguardado || saved || !copy || estadoAuto === 'error') { primerCambio.current = null; return undefined }
+        if (!primerCambio.current) primerCambio.current = Date.now()
+        const espera = Math.max(0, Math.min(AUTOGUARDADO_MS, primerCambio.current + AUTOGUARDADO_MAX_MS - Date.now()))
+        const timer = setTimeout(() => { primerCambio.current = null; autoRef.current?.() }, espera)
+        return () => clearTimeout(timer)
+        // estadoAuto: si se editó mientras guardaba, al terminar se vuelve a guardar.
+    }, [copy, saved, autoguardado, estadoAuto])
+
+    // ⌘S / Ctrl+S: lo mismo que el botón del header (Publicar, o Escribir para
+    // Administración). Sin cambios no hace nada; nunca abre "Guardar página".
+    // La pieza avisa con `iattend-guardar` cuando el foco está dentro de ella.
+    const guardarRef = useRef(null)
+    const guardandoRef = useRef(false)
+    useEffect(() => {
+        guardarRef.current = async () => {
+            if (saved || guardandoRef.current || translationWarning) return
+            guardandoRef.current = true
+            try {
+                await (session?.user?.role === 'Administration' ? onWriteChanges() : onSaveChanges())
+            } catch { /* el aviso ya salió */ } finally { guardandoRef.current = false }
+        }
+    })
+    useEffect(() => {
+        // Un instante, para que entre lo último que se escribió.
+        const guardar = () => setTimeout(() => guardarRef.current?.(), 60)
+        const onKey = (e) => {
+            if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key?.toLowerCase() !== 's') return
+            e.preventDefault()
+            if (!e.repeat) guardar()
+        }
+        window.addEventListener('keydown', onKey)
+        window.addEventListener('iattend-guardar', guardar)
+        return () => {
+            window.removeEventListener('keydown', onKey)
+            window.removeEventListener('iattend-guardar', guardar)
+        }
+    }, [])
 
     const getNewInvitations = async () => {
 
@@ -951,7 +1092,10 @@ export const BuildPage = () => {
                     if (sk.includes('colors') && sourceGenerals.colors) generals.colors = sourceGenerals.colors
                     if (sk.includes('fonts') && sourceGenerals.fonts) generals.fonts = sourceGenerals.fonts
                     if (sk.includes('texture') && sourceGenerals.texture !== undefined) generals.texture = sourceGenerals.texture
-                    if (sk.includes('separator') && sourceGenerals.separator !== undefined) generals.separator = sourceGenerals.separator
+                    if (sk.includes('separator') && sourceGenerals.separator !== undefined) {
+                        generals.separator = sourceGenerals.separator
+                        generals.module_gap = sourceGenerals.module_gap ?? null
+                    }
                     if (sk.includes('positions') && sourceGenerals.positions) generals.positions = sourceGenerals.positions
                     next.generals = generals
 
@@ -1035,6 +1179,7 @@ export const BuildPage = () => {
                         {!(EDITOR_MOVIL_INVITACION && !tourAvailable) && (
                         <HeaderDashboard
                             saved={saved} mode={'edit'} onSaveChanges={onSaveChanges} session={session} onWriteChanges={onWriteChanges}
+                            autoguardado={{ activo: autoguardado, onCambiar: cambiarAutoguardado, estado: estadoAuto, onReintentar: () => autoRef.current?.() }}
                         />
                         )}
 
@@ -1058,7 +1203,7 @@ export const BuildPage = () => {
                                 canUndo={undoStack.length > 0}
                                 canRedo={redoStack.length > 0}
                                 onReplayTour={TOUR_INVITACION_ACTIVO ? () => { setLive(false); setTourOpen(true) } : undefined}
-                                selectedSection={buttons[currentSection - 1]?.type ?? null}
+                                selectedSection={espacioElegido ?? buttons[currentSection - 1]?.type ?? null}
                                 onSelectSection={selectFromCanvas}
                                 onFieldChange={setFieldByPath}
                                 selectedField={selectedField}
@@ -1085,7 +1230,7 @@ export const BuildPage = () => {
                                 onRedo={onRedo}
                                 canUndo={undoStack.length > 0}
                                 canRedo={redoStack.length > 0}
-                                selectedSection={buttons[currentSection - 1]?.type ?? null}
+                                selectedSection={espacioElegido ?? buttons[currentSection - 1]?.type ?? null}
                                 onSelectSection={selectFromCanvas}
                                 onFieldChange={setFieldByPath}
                                 selectedField={selectedField}
@@ -1096,8 +1241,9 @@ export const BuildPage = () => {
                                 setSaved={setSaved}
                                 // Salir: con cambios sin publicar pregunta antes (como el header de escritorio).
                                 onBack={() => { if (saved || window.confirm(t('dashboard_header.unsaved_desc_short'))) navigate(-1) }}
-                                // La invitación no se autoguarda (publicar crea una versión,
-                                // docs/historial-versiones.md): Publicar va a la derecha del header.
+                                // Publicar crea una versión (docs/historial-versiones.md): va a la
+                                // derecha del header. El autoguardado, si está prendido (se elige en
+                                // escritorio), también corre aquí.
                                 headerDerecha={(
                                     <button
                                         type="button"
@@ -1106,7 +1252,7 @@ export const BuildPage = () => {
                                         onClick={session?.user?.role === 'Administration' ? onWriteChanges : onSaveChanges}
                                     >
                                         <ArrowUpFromLine size={16} strokeWidth={2.2} />
-                                        {session?.user?.role === 'Administration' ? t('dashboard_header.write') : t('dashboard_header.publish')}
+                                        {t('build_save.save')}
                                         {!saved && <span className={movilStyles.punto} aria-hidden />}
                                     </button>
                                 )}
@@ -1141,7 +1287,7 @@ export const BuildPage = () => {
                                 onUndo={onUndo} onRedo={onRedo} canUndo={undoStack.length > 0} canRedo={redoStack.length > 0}
                                 onReplayTour={TOUR_INVITACION_ACTIVO && tourAvailable ? () => setTourOpen(true) : undefined} tourOpen={tourOpen}
                                 live={live} onToggleLive={() => setLive((v) => !v)}
-                                selectedSection={buttons[currentSection - 1]?.type ?? null}
+                                selectedSection={espacioElegido ?? buttons[currentSection - 1]?.type ?? null}
                                 onSelectSection={selectFromCanvas} onFieldChange={setFieldByPath}
                                 selectedField={selectedField} onClearField={() => setSelectedField(null)} onCanvasBlur={onCanvasBlur} deselectSignal={deselectSignal}
                                 setInvitation={setActiveField} setSaved={setSaved} />

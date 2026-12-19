@@ -24,6 +24,7 @@ import { advisorWhatsappUrl } from "../../helpers/contact";
 import { MobileActionsFab } from "./MobileActionsFab";
 import { fuenteDePortada, imagenDelLink, portadaDeInvitacion } from "../../helpers/invitation/portadaInvitacion";
 import { ChipPlan } from "../../pages/Dashboard/Upsell/ChipPlan";
+import { BotonGuardar } from "./BotonGuardar";
 
 const baseProd = "https://www.iattend.events"
 
@@ -210,7 +211,7 @@ export const HeaderBuild = ({ position, isVisible, fixed = true, alwaysSolid = t
         </>
     )
 }
-export const HeaderDashboard = ({ saved, mode, onSaveChanges, session, onWriteChanges, sideEventName, onSideEventsBack, onOpenReminders, languagePicker, planChip }) => {
+export const HeaderDashboard = ({ saved, mode, onSaveChanges, session, onWriteChanges, sideEventName, onSideEventsBack, onOpenReminders, languagePicker, planChip, autoguardado = null }) => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
@@ -757,7 +758,7 @@ export const HeaderDashboard = ({ saved, mode, onSaveChanges, session, onWriteCh
     )
 
     const isAdminSession = session?.user?.role === "Administration"
-    const publishButton = isEditing && (
+    const botonPublicar = isEditing && (
         <Tooltip title={tier === 'xs' ? '' : t('dashboard_header.publish_tooltip')} placement="bottomLeft">
             <Button
                 icon={isAdminSession ? <LuSendHorizontal size={14} /> : <LuUpload size={14} />}
@@ -771,6 +772,12 @@ export const HeaderDashboard = ({ saved, mode, onSaveChanges, session, onWriteCh
             </Button>
         </Tooltip>
     )
+    // Editor de la invitación: el ▾ pegado a Publicar abre el interruptor del
+    // autoguardado (BuildPage); prendido, a la izquierda va su estado.
+    // Editor de la invitación: la píldora Guardar (también para Administración).
+    const publishButton = isEditing && (autoguardado
+        ? <BotonGuardar saved={saved} onGuardar={isAdminSession ? onWriteChanges : onSaveChanges} autoguardado={autoguardado} />
+        : botonPublicar)
 
     return (
         <>

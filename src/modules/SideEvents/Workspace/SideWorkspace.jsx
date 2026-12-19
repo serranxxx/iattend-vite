@@ -426,7 +426,7 @@ export const SideWorkspace = ({
             // ahí sigue siendo el fondo.
             : id === 'photos' ? (esPop
                 ? <PhotosPanel selectedSection="cover" onUse={(url) => addElement({ ...stickerItem(url), w: 60 }, { x: 50, y: 40 })} banner={t('side_events.ws_photos_banner_pop')} />
-                : <PhotosPanel selectedSection="cover" onUse={(url) => setBody({ image: url })} isInUse={(url) => body.image === url} banner={t('side_events.ws_photos_banner')} />)
+                : <PhotosPanel arrastrable={false} selectedSection="cover" onUse={(url) => setBody({ image: url })} isInUse={(url) => body.image === url} banner={t('side_events.ws_photos_banner')} />)
             : id === 'itinerary' ? <ItineraryPanel {...panelProps} dias={dias} />
             : id === 'draw' ? <DrawPanel current={current} pincel={pincel} setPincel={setPincel} onOtroColor={() => pickColor('draw')} />
             : id === 'interaction' ? <InteractionPanel body={body} setBody={setBody} eventoId={current?.id} chatMensajes={chatMensajes} />

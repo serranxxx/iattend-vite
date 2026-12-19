@@ -8,6 +8,7 @@ import { iconsItinerary } from '../../helpers/services/menuIcons'
 import { estiloVector, trazoDeIcono, useVector } from './vector'
 import { Dibujo } from './Dibujo'
 import { estiloTexto } from './textoElemento'
+import { figuraSvg } from './figuras'
 import styles from './Elemento.module.css'
 
 /*
@@ -184,6 +185,8 @@ export const MiniaturaElemento = ({ s }) => (
                 ? <span className={styles.miniBoton} style={s.variant === 'transparente'
                     ? { background: 'rgba(139, 120, 230, 0.12)', border: '1.5px dashed rgba(139, 120, 230, 0.9)' }
                     : { background: s.bg || '#29262D', color: s.color || '#FFFFFF' }} />
+            : s.kind === 'figura'
+                ? <span className={styles.mini} dangerouslySetInnerHTML={{ __html: figuraSvg(s, { uid: `capa-${s.id}` }) }} />
             : s.kind === 'dibujo'
                 ? <span className={styles.mini}><PopElemento s={{ ...s, w: 100 }} /></span>
                 : <span className={styles.mini}><PopElemento s={{ ...s, w: 100 }} color="#29262D" /></span>

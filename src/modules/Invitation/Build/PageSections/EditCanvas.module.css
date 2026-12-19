@@ -21,6 +21,16 @@
     box-shadow: 0 24px 60px rgba(12, 23, 27, 0.28), 0 2px 8px rgba(12, 23, 27, 0.12);
 }
 
+/* Modo Acercar (EditorShell): el iframe es todo el tablero, transparente; la
+   hoja, su sombra y su zoom van adentro (iattend-events, app/host/useCerca). */
+:global([data-cerca]) .card {
+    width: var(--pieza-ancho);
+    height: var(--pieza-alto);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+}
+
 .screen {
     position: absolute;
     inset: 0;

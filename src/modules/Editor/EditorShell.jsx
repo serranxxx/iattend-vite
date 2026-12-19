@@ -1,10 +1,12 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Tooltip } from 'antd'
-import { ChevronLeft, CircleCheck, PanelLeft, CircleDashed, CircleHelp, Laptop, Layers, PanelRightClose, PenLine, Redo2, RotateCcwSquare, Scan, Smartphone, Tablet, Undo2 } from 'lucide-react'
+import { CercaContext } from './cercaContext'
+import { ChevronLeft, CircleCheck, CircleDashed, CircleHelp, Laptop, Layers, Maximize, Maximize2, Minimize2, Minus, PanelLeft, PanelRightClose, PenLine, Plus, Redo2, RotateCcwSquare, Smartphone, Tablet, Undo2, ZoomIn } from 'lucide-react'
 import { DevicePreview } from '../Invitation/Build/PageSections/DevicePreview'
 import { DEVICE_SIZES } from '../Invitation/Build/PageSections/deviceSizes'
 import { MediaSiderContext } from '../../components/ImagesStorage/MediaSiderContext'
+import { refPanelArrastrable } from '../Invitation/Build/PageSections/layerItems'
 import { LienzoInmersivo } from './LienzoInmersivo'
 import { INMERSIVO_EASE, INMERSIVO_MS, reducirMovimiento } from './inmersivo'
 import ws from '../Invitation/Build/PageSections/EditorWorkspace.module.css'
@@ -27,7 +29,7 @@ import eb from '../Invitation/Build/PageSections/ElementBar.module.css'
     baja para dejarle lugar). Lo que MODIFICA va ahí.
   - `layers` (nodo) o `layersRef` (portal): panel Capas a la derecha. Con el
     panel de herramienta abierto en pantallas < 1100 px se esconde.
-  - Dock: deshacer · rehacer · Editar | Ver en vivo · dispositivos · zoom · tour.
+  - Dock: deshacer · rehacer · Editar | Ver en vivo · dispositivos · Acercar · tour.
   - `column`: columna a la derecha que reemplaza riel y dock (Envío de los
     side events): la pieza se va al iPhone, a la izquierda. Con
     `column.completa` la columna toma todo el ancho y la pieza se desvanece.
@@ -38,10 +40,14 @@ import eb from '../Invitation/Build/PageSections/ElementBar.module.css'
 // Herramientas cuyo panel vuelve arriba al abrirlas (su vista previa va arriba).
 const ARRIBA_AL_ABRIR = new Set(['wallet', 'link'])
 const ZOOM_MIN = 0.5
-// Hasta dónde acerca el pellizco / ⌘ + rueda en el tablero.
-const ZOOM_GESTO_MAX = 2.5
-const ZOOM_STEPS = [0.8, 1, 'fit']
 const COLUMN_MIN = 420
+// Acercar: zoom mínimo y máximo, alto mínimo de la pieza a la vista al entrar y paso de − / +.
+const CERCA_MIN = 0.5
+const CERCA_MAX = 4
+const CERCA_ALTO = 280
+const CERCA_PASO = 0.25
+// Aire a los lados de la pieza en Acercar.
+const CERCA_LADO = 32
 const DEVICES = [{ id: 'ios', Icon: Smartphone, label: 'iPhone' }, { id: 'ipad', Icon: Tablet, label: 'iPad' }, { id: 'mac', Icon: Laptop, label: 'Mac' }]
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 
@@ -61,8 +67,8 @@ const useSize = (ref, topOffset) => {
     return size
 }
 
-// Pantalla táctil (iPad): los gestos del tablero (pellizcar, arrastrar con
-// un dedo) solo van ahí; en computadora el tablero funciona como siempre.
+// Pantalla táctil (iPad): ahí el fondo del tablero no responde a los
+// gestos del navegador (data-fijo).
 const TACTIL = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches)
 
 // Alto visible real (--alto-visible en <html>): en Safari de iPad 100dvh
@@ -81,6 +87,26 @@ const useAltoVisible = () => {
             raiz.style.removeProperty('--alto-visible')
         }
     }, [])
+}
+
+// Pantalla completa: `data-editor-completo` en <html> esconde el header del
+// dashboard y el área de trabajo toma su lugar (EditorWorkspace.module.css).
+// No se recuerda: al volver a entrar, el header (Publicar, regresar) está.
+// `moviendo`: mientras crece, la pieza sigue el alto sin su propia transición.
+const usePantallaCompleta = () => {
+    const [completa, setCompleta] = useState(false)
+    const [moviendo, setMoviendo] = useState(false)
+    useEffect(() => {
+        if (!completa) return undefined
+        document.documentElement.setAttribute('data-editor-completo', '')
+        return () => document.documentElement.removeAttribute('data-editor-completo')
+    }, [completa])
+    useEffect(() => {
+        if (!moviendo) return undefined
+        const timer = setTimeout(() => setMoviendo(false), 420)
+        return () => clearTimeout(timer)
+    }, [moviendo, completa])
+    return { completa, moviendo, alternarCompleta: () => { setMoviendo(true); setCompleta((v) => !v) } }
 }
 
 // Teclado de pantalla (iPad): tapa la mitad de abajo y el editor no hace
@@ -153,6 +179,11 @@ export const EditorShell = ({
     // La pieza siempre ajustada al espacio (sin el zoom elegido): p. ej. el
     // muestrario de la Edición avanzada del PDF, mucho más ancho que la pieza.
     ajustar = false,
+    // Botón "Acercar" del dock: la pieza a lo ancho del espacio libre, en una
+    // ventana más corta con su mismo scroll (--pieza-alto). Solo la invitación.
+    acercable = false,
+    // Botón de pantalla completa en el dock: oculta el header del dashboard.
+    sinHeader = false,
     live, setLive, device, setDevice, onBlur, onLeaveEdit,
     // "Ver en vivo" como un invitado que ya confirmó (opcional: solo si el
     // editor lo pasa; hoy side events / Pop, SideWorkspace).
@@ -184,10 +215,8 @@ export const EditorShell = ({
     const vp = useSize(wsRef, topOffset)
     const keyboardLift = useKeyboardLift()
     useAltoVisible()
+    const { completa, moviendo, alternarCompleta } = usePantallaCompleta()
 
-    // Número o 'fit'. Si al 80 % la pieza no cabe entre arriba y el dock
-    // (iPad horizontal, laptops chicas), arranca en Ajustar.
-    const [zoomMode, setZoomMode] = useState(() => ((window.innerHeight - topOffset - 150) / card.h < 0.8 ? 'fit' : 0.8))
     const [landscape, setLandscape] = useState(false)
     const [rotated, setRotated] = useState(false)
 
@@ -207,6 +236,29 @@ export const EditorShell = ({
     // lado derecho deja lugar al círculo de Lia.
     const toolOpen = toolOpenEditor || Boolean(panelColor)
     const panelOpen = toolOpen && !withColumn && !inmersivo
+    // Acercar: null · 'auto' (el de entrada) · el zoom elegido (− / + o
+    // pellizcando). Como el tablero de Dibujar, pero con Capas.
+    const [cerca, setCerca] = useState(null)
+    // `viaje`: la ida ('entra') y la vuelta ('sale') de Acercar. La pieza tiene
+    // que enterarse antes de que su iframe cambie de tamaño para volar sin
+    // parpadeo: al entrar, el tablero se pinta cuando avisa que está lista; al
+    // salir, cuando ya llegó a su lugar (REMOTE_CERCA, useCerca en events).
+    const [viaje, setViaje] = useState(null)
+    const fueraDeEditar = live || withColumn || inmersivo || ajustar
+    const quiereCerca = acercable && Boolean(cerca) && !fueraDeEditar
+    const enCerca = quiereCerca && viaje?.fase !== 'entra'
+    useEffect(() => { if (fueraDeEditar) { setCerca(null); setViaje(null) } }, [fueraDeEditar])
+    const terminarViaje = (fase) => {
+        if (fase === 'sale') setCerca(null)
+        setViaje(fase === 'sale' ? null : (v) => (v ? { ...v, fase: null } : v))
+    }
+    useEffect(() => {
+        const fase = viaje?.fase
+        if (!fase) return undefined
+        // Por si la pieza no responde.
+        const timer = setTimeout(() => terminarViaje(fase), fase === 'sale' ? 1200 : 500)
+        return () => clearTimeout(timer)
+    }, [viaje?.fase])
     const showLayers = hasLayers && !live && !withColumn && !inmersivo
     // Capas se puede ocultar (y se recuerda): queda una píldora para abrirla.
     const [capasOcultas, setCapasOcultas] = useState(() => {
@@ -230,10 +282,18 @@ export const EditorShell = ({
     })
     const rielExpandido = agrupado && rielAbierto
     const extraRiel = rielExpandido ? RIEL_ABIERTO - RIEL_CERRADO : 0
-    const padL = withColumn ? 40 : (panelOpen ? 405 : 96) + extraRiel
-    const padR = withColumn ? columnWidth + 40 : inmersivo ? 96 + LATERAL_W : panelOpen && showLayers && !capasOcultas ? (hideLayers ? 150 : 248) : 96
-    // `ajustar` (muestrario, mucho más grande que la pieza) baja del zoom mínimo para caber completo.
-    const fitScale = clamp(Math.min((vp.w - padL - padR) / (card.w + 20), (vp.h - 150) / card.h), ajustar ? 0.2 : ZOOM_MIN, 1)
+    const capasALaVista = showLayers && !capasOcultas && !hideLayers
+    const cercaL = (panelOpen ? 397 : RIEL_CERRADO) + CERCA_LADO + extraRiel
+    const cercaR = (capasALaVista ? 240 : 0) + CERCA_LADO
+    const lejosL = withColumn ? 40 : (panelOpen ? 405 : 96) + extraRiel
+    // Si centrada quedaría debajo de Capas (iPad vertical), le deja su lugar.
+    const tocaCapas = capasALaVista && !ajustar && (vp.w - lejosL - 96 - card.w) / 2 + 96 < 240
+    const lejosR = withColumn ? columnWidth + 40 : inmersivo ? 96 + LATERAL_W : panelOpen && showLayers && !capasOcultas ? (hideLayers ? 150 : 248) : tocaCapas ? 248 : 96
+    const padL = enCerca ? cercaL : lejosL
+    const padR = enCerca ? cercaR : lejosR
+    // La pieza siempre se ajusta a la pantalla (`ajustar` = el muestrario, mucho
+    // más grande, que baja del mínimo para caber completo).
+    const fitScale = clamp(Math.min((vp.w - lejosL - lejosR) / (card.w + 20), (vp.h - 150) / card.h), ajustar ? 0.2 : ZOOM_MIN, 1)
     // En "Ver en vivo" con la barra Sin confirmar / Confirmado arriba, el
     // dispositivo deja su lugar (como la pieza con la barra de edición).
     const barraVivo = live && !withColumn && Boolean(onVistaConfirmada)
@@ -242,14 +302,57 @@ export const EditorShell = ({
     const liveFit = liveDevice === 'ipad'
         ? Math.min(fitFor(DEVICE_SIZES.ipad), fitFor(DEVICE_SIZES.ipadLandscape))
         : fitFor(DEVICE_SIZES[liveDevice] ?? DEVICE_SIZES.ios)
-    const zoomBase = withColumn ? columnScale
-        : live ? Math.min(zoomMode === 'fit' ? liveFit : zoomMode, liveFit)
-        : zoomMode === 'fit' || ajustar ? fitScale : hideLayers && ZOOM_STEPS.includes(zoomMode) ? Math.min(zoomMode, fitScale) : zoomMode
+    // Acercar: la pieza recibe todo el tablero (riel, paneles, Capas y barra
+    // flotan encima: al abrirlos solo cambia `aire` y la hoja se recorre), y adentro la invitación se recorre y se acerca
+    // libremente. De entrada llena el ancho libre, sin dejar menos de
+    // CERCA_ALTO px de la pieza a la vista.
+    const zoomCerca = cerca && cerca !== 'auto' ? cerca
+        : Math.round(clamp(Math.min((vp.w - cercaL - cercaR) / card.w, (vp.h - 176) / CERCA_ALTO), CERCA_MIN, 3) * 100) / 100
+    const [centrados, setCentrados] = useState(0)
+    const onBlurRef = useRef(onBlur)
+    useEffect(() => { onBlurRef.current = onBlur })
+    const barraArriba = bar || barraVivo || (aviso && !live && !withColumn)
+    const onViaje = useRef(terminarViaje)
+    useEffect(() => { onViaje.current = terminarViaje })
+    const acercado = useMemo(() => (quiereCerca ? {
+        cerca: {
+            z: zoomCerca, min: CERCA_MIN, max: CERCA_MAX, aire: { t: 92, r: cercaR, b: 92, l: cercaL }, n: centrados,
+            desde: viaje?.desde ?? null, hasta: viaje?.hasta ?? null,
+        },
+        onZoom: setCerca,
+        onFuera: () => onBlurRef.current?.(),
+        onFase: (fase) => onViaje.current(fase),
+    } : null), [quiereCerca, zoomCerca, cercaL, cercaR, centrados, viaje?.desde, viaje?.hasta])
+    // Recuadro de la pieza de siempre ({ x, y, z, h }) en px del tablero de
+    // Acercar: de ahí sale y ahí regresa volando. El riel se queda como esté.
+    const altoLienzo = useRef(card.h)
+    const canvasScaleRef = useRef(null)
+    const alternarCerca = () => {
+        if (!cerca) {
+            const el = canvasScaleRef.current
+            const r = el?.querySelector('iframe')?.getBoundingClientRect()
+            const w = wsRef.current?.getBoundingClientRect()
+            if (el) altoLienzo.current = el.offsetHeight
+            setCerca('auto')
+            setViaje({ fase: 'entra', desde: r?.width && w ? { x: r.left - w.left, y: r.top - w.top, z: r.width / card.w, h: card.h } : null })
+            return
+        }
+        if (viaje?.fase) return
+        const arriba = barraArriba ? 92 : 20
+        setViaje({
+            fase: 'sale',
+            hasta: {
+                x: lejosL + (vp.w - lejosL - lejosR) / 2 - (card.w * fitScale) / 2,
+                y: arriba + (vp.h - arriba - 92) / 2 - (altoLienzo.current * fitScale) / 2,
+                z: fitScale,
+                h: card.h,
+            },
+        })
+    }
+    const zoomBase = enCerca ? 1 : withColumn ? columnScale : live ? liveFit : fitScale
     const zoom = inmersivo ? zoomBase * 1.5 : zoomBase
-    const zoomLabel = zoomMode === 'fit' ? t('build_editor.zoom_fit') : `${Math.round(zoom * 100)}%`
     const center = `calc(${padL}px + (100% - ${padL + padR}px) / 2)`
 
-    const canvasScaleRef = useRef(null)
     const rectNormal = useRef(null)
     const rectInmersivo = useRef(null)
     const refCanvasScale = useCallback((el) => {
@@ -258,115 +361,10 @@ export const EditorShell = ({
         return () => { rectNormal.current = { rect: el.getBoundingClientRect(), w: el.offsetWidth } }
     }, [])
 
-    // Solo en pantalla táctil (iPad). Navegar el tablero como el acomodo de mesas (TablesPage): pellizcar
-    // con dos dedos (o ⌘/Ctrl + rueda, el pellizco del trackpad) acerca o
-    // aleja alrededor de los dedos; arrastrar el fondo con un dedo (o la
-    // rueda fuera de la pieza) lo mueve. Encima de la pieza, un dedo sigue
-    // siendo de la pieza (scroll, elegir, arrastrar). El botón del zoom del
-    // dock vuelve a centrar.
-    const gestos = TACTIL && !live && !withColumn && !inmersivo
-    const [pan, setPan] = useState({ x: 0, y: 0 })
-    const [gestoVivo, setGestoVivo] = useState(false)
-    const panRef = useRef(pan)
-    const zoomRef = useRef(zoom)
-    useLayoutEffect(() => {
-        panRef.current = pan
-        zoomRef.current = zoom
-    })
-    const dedos = useRef(new Map())
-    const gesto = useRef(null)
-    const arrastre = useRef(null)
-    useEffect(() => { setPan({ x: 0, y: 0 }) }, [live, withColumn, inmersivo])
-    const fijarZoom = (z) => setZoomMode(clamp(Math.round(z * 1000) / 1000, ZOOM_MIN, ZOOM_GESTO_MAX))
-    // Centro de la pieza sin el arrastre (el escalado va desde su centro).
-    const centroPieza = () => {
-        const r = canvasScaleRef.current?.getBoundingClientRect()
-        if (!r) return null
-        return { x: r.left + r.width / 2 - panRef.current.x, y: r.top + r.height / 2 - panRef.current.y }
-    }
-    const dedosDown = (e) => {
-        if (!gestos || e.pointerType !== 'touch') return
-        dedos.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
-        if (dedos.current.size < 2) return
-        e.stopPropagation()
-        if (gesto.current) return
-        const [a, b] = [...dedos.current.values()]
-        const c = centroPieza()
-        if (!c) return
-        // El trazo o el arrastre que empezó el primer dedo no cuenta.
-        window.dispatchEvent(new Event('iattend-dibujo-cancelar'))
-        arrastre.current = null
-        gesto.current = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, m0: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, z0: zoomRef.current, p0: panRef.current, c }
-        setGestoVivo(true)
-    }
-    const dedosMove = (e) => {
-        if (!dedos.current.has(e.pointerId)) return
-        dedos.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
-        const g = gesto.current
-        if (!g || dedos.current.size < 2) return
-        e.stopPropagation()
-        const [a, b] = [...dedos.current.values()]
-        const z = clamp(g.z0 * (Math.hypot(a.x - b.x, a.y - b.y) / g.d0), ZOOM_MIN, ZOOM_GESTO_MAX)
-        const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
-        // El punto de la pieza que estaba bajo los dedos sigue bajo los dedos.
-        const qx = (g.m0.x - g.c.x - g.p0.x) / g.z0
-        const qy = (g.m0.y - g.c.y - g.p0.y) / g.z0
-        fijarZoom(z)
-        setPan({ x: m.x - g.c.x - z * qx, y: m.y - g.c.y - z * qy })
-    }
-    const dedosUp = (e) => {
-        dedos.current.delete(e.pointerId)
-        if (dedos.current.size === 0 && gesto.current) {
-            gesto.current = null
-            setGestoVivo(false)
-        }
-    }
-    const fueraDePieza = (el) => !el.closest('[data-tour="preview"], [data-side-card], [data-edit-keep], button, input, textarea, .ant-dropdown, .ant-popover')
-    const arrastreDown = (e) => {
-        if (!gestos || gesto.current || e.pointerType !== 'touch' || !fueraDePieza(e.target)) return
-        arrastre.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
-        setGestoVivo(true)
-    }
-    const arrastreMove = (e) => {
-        const a = arrastre.current
-        if (!a || a.id !== e.pointerId || gesto.current) return
-        const dx = e.clientX - a.x
-        const dy = e.clientY - a.y
-        a.x = e.clientX
-        a.y = e.clientY
-        setPan((p) => ({ x: p.x + dx, y: p.y + dy }))
-    }
-    const arrastreUp = (e) => {
-        if (arrastre.current?.id !== e.pointerId) return
-        arrastre.current = null
-        if (!gesto.current) setGestoVivo(false)
-    }
-    // Rueda: ⌘/Ctrl = zoom al cursor; fuera de la pieza, mover el tablero.
-    const stageRef = useRef(null)
-    useEffect(() => {
-        const el = stageRef.current
-        if (!el || !gestos) return undefined
-        const onWheel = (e) => {
-            if (e.ctrlKey || e.metaKey) {
-                e.preventDefault()
-                const c = centroPieza()
-                if (!c) return
-                const z0 = zoomRef.current
-                const z = clamp(z0 * (1 + e.deltaY * (e.deltaMode === 1 ? -0.05 : -0.0025)), ZOOM_MIN, ZOOM_GESTO_MAX)
-                const p0 = panRef.current
-                const qx = (e.clientX - c.x - p0.x) / z0
-                const qy = (e.clientY - c.y - p0.y) / z0
-                fijarZoom(z)
-                setPan({ x: e.clientX - c.x - z * qx, y: e.clientY - c.y - z * qy })
-                return
-            }
-            if (!fueraDePieza(e.target)) return
-            e.preventDefault()
-            setPan((p) => ({ x: p.x - e.deltaX, y: p.y - e.deltaY }))
-        }
-        el.addEventListener('wheel', onWheel, { passive: false })
-        return () => el.removeEventListener('wheel', onWheel)
-    }, [gestos])
+    // En pantalla táctil la pieza se queda fija en su lugar: el tablero no se
+    // arrastra ni se pellizca (el zoom es el botón del dock). Con data-fijo el
+    // navegador tampoco mueve ni acerca la página desde el fondo.
+    const fijo = TACTIL && !live && !withColumn && !inmersivo
 
     const setMode = (mode) => {
         if ((mode === 'live') === live) return
@@ -408,7 +406,7 @@ export const EditorShell = ({
     // (FLIP) de su lugar anterior al nuevo con un fundido, y al volver a editar
     // riel, Capas y dock entran deslizándose. En ese cuadro el escenario no
     // anima su padding (si no, el lugar final se mediría a medio camino).
-    const modo = withColumn ? 'columna' : live ? 'vivo' : 'editar'
+    const modo = withColumn ? 'columna' : live ? 'vivo' : enCerca ? 'cerca' : 'editar'
     const [modoPintado, setModoPintado] = useState(modo)
     const cambiandoModo = modoPintado !== modo && !inmersivo
     const rectAntes = useRef(null)
@@ -427,7 +425,15 @@ export const EditorShell = ({
             setVolviendo(true)
             timer = setTimeout(() => setVolviendo(false), INMERSIVO_MS + 200)
         }
-        if (prev?.width && el.offsetWidth && !reducirMovimiento()) {
+        if (modo === 'cerca' || venia === 'cerca') {
+            // Acercar: el vuelo lo hace la pieza, adentro (useCerca en events).
+            el.style.transition = 'none'
+            void el.offsetWidth
+            requestAnimationFrame(() => { el.style.transition = '' })
+        } else if (prev?.width && el.offsetWidth && !reducirMovimiento()) {
+            // La escala ya en su valor final: con su transición a medio camino
+            // el lugar final saldría corrido.
+            el.style.transition = 'none'
             const fin = el.getBoundingClientRect()
             const z1 = prev.width / el.offsetWidth
             const ox = el.offsetWidth / 2
@@ -438,6 +444,7 @@ export const EditorShell = ({
                 [{ transform: `translate(${dx}px, ${dy}px) scale(${z1})`, opacity: 0.35 }, { transform: `scale(${zoom})`, opacity: 1 }],
                 { duration: INMERSIVO_MS + 60, easing: INMERSIVO_EASE },
             )
+            el.style.transition = ''
         }
         rectAntes.current = el.getBoundingClientRect()
         return () => { if (timer) clearTimeout(timer) }
@@ -456,12 +463,12 @@ export const EditorShell = ({
 
     return (
         <MediaSiderContext.Provider value={mediaSider}>
-        <div ref={wsRef} className={`${ws.workspace} ${className ?? ''}`} data-editor-area>
+        <div ref={wsRef} className={`${ws.workspace} ${className ?? ''}`} data-editor-area data-sin-header={sinHeader || undefined}>
             {/* ── Riel y panel de herramienta ──
                 En el modo inmersivo (Dibujar) el riel se queda, para cambiar de
                 herramienta sin salir primero; el panel no se abre. */}
             {!withColumn && (
-                <div className={ws.left} data-live={live || undefined} data-entrada={volviendo || undefined} data-edit-keep data-editor-left>
+                <div ref={refPanelArrastrable} className={ws.left} data-live={live || undefined} data-vivo-activo={(live && tool?.enVivo) || undefined} data-entrada={volviendo || undefined} data-edit-keep data-editor-left>
                     <div className={ws.rail} data-agrupado={agrupado || undefined} data-abierto={rielExpandido || undefined}>
                         {/* Riel agrupado: "Herramientas" y el botón para abrir / plegar. */}
                         {agrupado && (
@@ -491,6 +498,7 @@ export const EditorShell = ({
                                     <button
                                         type="button"
                                         className={ws.railButton}
+                                        data-en-vivo={item.enVivo || undefined}
                                         data-on={railOn(item) || item.destacado || undefined}
                                         data-tour={`tool-${item.id}`}
                                         aria-label={item.aviso ? `${item.title}. ${item.aviso}` : item.title}
@@ -536,35 +544,26 @@ export const EditorShell = ({
             {/* Tocar el tablero fuera de la pieza (y de lo marcado data-edit-keep
                 y los popovers) suelta lo elegido. */}
             <div
-                ref={stageRef}
                 className={ws.stage}
-                data-gestos={gestos || undefined}
-                onPointerDownCapture={dedosDown}
-                onPointerMoveCapture={dedosMove}
-                onPointerUpCapture={dedosUp}
-                onPointerCancelCapture={dedosUp}
-                onPointerMove={arrastreMove}
-                onPointerUp={arrastreUp}
-                onPointerCancel={arrastreUp}
+                data-fijo={fijo || undefined}
                 style={{
-                    padding: `${bar || barraVivo || (aviso && !live && !withColumn) ? 92 : 20}px ${padR}px ${withColumn ? 20 : 92}px ${padL}px`,
+                    padding: `${enCerca ? 0 : barraArriba ? 92 : 20}px ${enCerca ? 0 : padR}px ${withColumn ? 20 : enCerca ? 0 : 92}px ${enCerca ? 0 : padL}px`,
                     transform: keyboardLift ? `translateY(-${keyboardLift}px)` : undefined,
                     transition: cambiandoModo ? 'none' : 'padding 0.25s ease, transform 0.25s ease',
                     // Inmersivo: el tablero de LienzoInmersivo ocupa su lugar.
                     ...(inmersivo ? { display: 'none' } : {}),
                 }}
                 onPointerDown={(e) => {
-                    arrastreDown(e)
                     if (!live && onBlur && !e.target.closest('[data-tour="preview"], [data-side-card], [data-edit-keep], .ant-dropdown, .ant-popover, .ant-select-dropdown, .ant-picker-dropdown, .ant-color-picker, .pac-container')) onBlur()
                 }}
             >
                 {/* --canvas-zoom: lo que no deba achicarse con el zoom (manijas,
                     columnas) usa su inverso. */}
                 {!inmersivo && (
-                    <div ref={refCanvasScale} className={ws.canvasScale} style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, '--canvas-zoom': zoom, ...(gestoVivo ? { transition: 'none' } : {}), ...(columnaCompleta ? { opacity: 0, pointerEvents: 'none' } : {}) }} aria-hidden={columnaCompleta || undefined}>
+                    <div ref={refCanvasScale} className={ws.canvasScale} data-cerca={enCerca || undefined} style={{ transform: `scale(${zoom})`, ...(moviendo ? { transition: 'none' } : {}), '--canvas-zoom': zoom, ...(enCerca ? { '--pieza-ancho': `${vp.w}px`, '--pieza-alto': `${vp.h}px` } : {}), ...(columnaCompleta ? { opacity: 0, pointerEvents: 'none' } : {}) }} aria-hidden={columnaCompleta || undefined}>
                         {live || withColumn
                             ? <DevicePreview device={liveDevice} landscape={landscape} rotated={rotated}>{liveContent}</DevicePreview>
-                            : canvas}
+                            : <CercaContext.Provider value={acercado}>{canvas}</CercaContext.Provider>}
                     </div>
                 )}
             </div>
@@ -584,10 +583,11 @@ export const EditorShell = ({
             )}
 
             {/* ── Aviso en vivo ── */}
-            {live && !withColumn && (
-                <div className={ws.liveHint} style={{ left: panelOpen ? padL + 20 : undefined }}>
+            {/* Con Diseño abierto (sigue activo) el aviso sobra y taparía la pieza. */}
+            {live && !withColumn && !(toolOpen && tool?.enVivo) && (
+                <div className={ws.liveHint} style={{ left: panelOpen ? padL + 20 : undefined, top: barraVivo ? 76 : undefined }}>
                     <span className={ws.liveDot} />
-                    {t('build_editor.live_hint')}
+                    {t(tools.some((x) => x.enVivo) ? 'build_editor.live_hint_design' : 'build_editor.live_hint')}
                 </div>
             )}
 
@@ -656,7 +656,29 @@ export const EditorShell = ({
             )}
 
             {/* ── Dock ── */}
-            {!withColumn && !inmersivo && (
+            {enCerca && (
+                <div className={ws.dock} data-edit-keep data-entrada style={{ left: center }}>
+                    <button type="button" className={ws.dockIcon} disabled={!canUndo} onClick={onUndo} aria-label={t('build_editor.undo')}>
+                        <Undo2 size={17} />
+                    </button>
+                    <button type="button" className={ws.dockIcon} disabled={!canRedo} onClick={onRedo} aria-label={t('build_editor.redo')}>
+                        <Redo2 size={17} />
+                    </button>
+                    <span className={ws.dockDivider} />
+                    <button type="button" className={ws.dockIcon} disabled={zoomCerca <= CERCA_MIN} onClick={() => setCerca(clamp(zoomCerca - CERCA_PASO, CERCA_MIN, CERCA_MAX))} aria-label={t('build_editor.zoom_out')}>
+                        <Minus size={17} />
+                    </button>
+                    <span className={ws.dockZoom}>{Math.round(zoomCerca * 100)}%</span>
+                    <button type="button" className={ws.dockIcon} disabled={zoomCerca >= CERCA_MAX} onClick={() => setCerca(clamp(zoomCerca + CERCA_PASO, CERCA_MIN, CERCA_MAX))} aria-label={t('build_editor.zoom_in')}>
+                        <Plus size={17} />
+                    </button>
+                    <button type="button" className={ws.dockIcon} onClick={() => { setCerca('auto'); setCentrados((n) => n + 1) }} aria-label={t('build_editor.recenter')}>
+                        <Maximize size={16} />
+                    </button>
+                    <button type="button" className={ws.dockListo} onClick={alternarCerca}>{t('side_events.draw_done')}</button>
+                </div>
+            )}
+            {!withColumn && !inmersivo && !enCerca && (
                 <div className={ws.dock} data-edit-keep data-tour="dock" data-entrada={volviendo || undefined} style={{ left: center }}>
                     <Tooltip title={t('build_editor.undo')}>
                         <button type="button" className={ws.dockIcon} disabled={!canUndo} onClick={onUndo} aria-label={t('build_editor.undo')} data-tour="undo">
@@ -711,20 +733,28 @@ export const EditorShell = ({
                         </div>
                     </div>
 
-                    <span className={ws.dockDivider} />
-                    <button type="button" className={ws.dockText} data-tour="zoom" onClick={() => {
-                        setPan({ x: 0, y: 0 })
-                        // Tras un pellizco (zoom libre) vuelve a Ajustar.
-                        setZoomMode(ZOOM_STEPS.includes(zoomMode) ? ZOOM_STEPS[(ZOOM_STEPS.indexOf(zoomMode) + 1) % ZOOM_STEPS.length] : 'fit')
-                    }}>
-                        <Scan size={14} /> {zoomLabel}
-                    </button>
+                    {((acercable && !live && !ajustar) || onReplayTour) && <span className={ws.dockDivider} />}
+                    {acercable && !live && !ajustar && (
+                        <button type="button" className={ws.dockText} onClick={alternarCerca}>
+                            <ZoomIn size={15} /> {t('build_editor.close_up')}
+                        </button>
+                    )}
                     {onReplayTour && (
                         <Tooltip title={t('build_tour.replay')}>
                             <button type="button" className={`${ws.dockIcon} ${ws.dockMuted}`} onClick={onReplayTour} aria-label={t('build_tour.replay')} data-tour="tour-replay">
                                 <CircleHelp size={16} />
                             </button>
                         </Tooltip>
+                    )}
+                    {sinHeader && (
+                        <>
+                            <span className={ws.dockDivider} />
+                            <Tooltip title={t(completa ? 'build_editor.fullscreen_exit' : 'build_editor.fullscreen')}>
+                                <button type="button" className={ws.dockIcon} data-on={completa || undefined} aria-pressed={completa} aria-label={t(completa ? 'build_editor.fullscreen_exit' : 'build_editor.fullscreen')} onClick={alternarCompleta}>
+                                    {completa ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                                </button>
+                            </Tooltip>
+                        </>
                     )}
                 </div>
             )}

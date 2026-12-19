@@ -103,7 +103,7 @@ dentro de un iframe (`/host`) y el editor de vite la rodea con herramientas:
 | **La pieza** (centro) | La invitación real, tocable, a 390 × 780 | **Elegir** qué se edita y escribir encima |
 | **Barras contextuales** (arriba de la pieza) | Una barra distinta según lo elegido (texto, bloque, separador, fecha…) | **Modificar** lo elegido |
 | **Capas** (derecha) | Lista de módulos | Ordenar, ocultar, elegir módulos |
-| **Dock** (abajo) | Deshacer · Rehacer · Editar / Ver en vivo · dispositivos · zoom · tour | Controles del espacio de trabajo |
+| **Dock** (abajo) | Deshacer · Rehacer · Editar / Ver en vivo · dispositivos · Acercar · tour · pantalla completa | Controles del espacio de trabajo |
 | **Header** (arriba, 60 px) | Breadcrumb, créditos, idioma, candado, Publicar | Lo de siempre del dashboard + estado de guardado |
 
 Regla de reparto: **el panel lateral agrega; las barras modifican**. Un botón
@@ -252,22 +252,53 @@ versión. Ver §13.
 - Tocar el tablero fuera de la pieza (y de todo lo marcado `data-edit-keep`,
   `[data-tour="preview"]`, popovers de antd) llama `onCanvasBlur`: suelta el
   módulo, el texto y el elemento elegidos (manda `HOST_DESELECT` a la pieza).
+- **Pantalla completa** (solo la invitación, `sinHeader`): último botón del dock.
+  Pone `data-editor-completo` en `<html>`: el header del dashboard sube y el área
+  de trabajo toma sus 60 px. Se mantiene en Acercar, Dibujar y Ver en vivo; no se
+  recuerda al volver a entrar (Publicar y regresar están en el header).
+- **Acercar** (solo la invitación, `acercable`): como el tablero de Dibujar. El
+  iframe ocupa todo el tablero, de orilla a orilla (`--pieza-ancho` ×
+  `--pieza-alto`; riel, paneles y Capas flotan encima), transparente, y la invitación es una hoja que se recorre a
+  cualquier lado por debajo de las barras. Capas y el riel se quedan como
+  estén y en lugar del dock va una pastilla: deshacer · rehacer · − % + ·
+  centrar · Listo. Zoom de 0.5 a 4 (`CERCA_MIN` / `CERCA_MAX`, pasos de 0.25);
+  `'auto'` = el ancho libre con 32 px de aire (`CERCA_LADO`), tope 3.
+  - Gestos (en la pieza, `iattend-events/src/app/host/useCerca.ts`): un dedo o la
+    rueda = scroll; dos dedos o ⌘/Ctrl + rueda = zoom al punto tocado (mientras
+    dura es un `transform`; al soltar se reacomoda y queda nítido). Pellizcar no
+    elige nada. Tocar el tablero suelta lo elegido.
+  - Al entrar, salir, abrir un panel o cambiar el zoom se conserva lo que estaba
+    al centro (o lo elegido, si se veía). Entra y sale con un zoom (620 ms,
+    sin animación con reducir movimiento): el editor manda `cerca.desde` (la
+    pieza de siempre, en px del tablero), la pieza contesta `REMOTE_CERCA
+    { fase: 'entra' }`, el iframe crece y la hoja vuela desde ahí; al salir
+    llega `cerca.hasta`, la hoja vuela, contesta `'sale'` y el iframe se
+    encoge. − / + y centrar también van animados. El riel se queda como esté.
+    Abrir o cerrar Capas, el riel o un panel solo cambia `aire`: el iframe no
+    se mueve y la hoja se recorre a su nuevo lugar y zoom (440 ms).
+    El vuelo se escribe cuadro por cuadro (no con `animate()`): en Safari la
+    transformación corre aparte y el recorte, la sombra y el scroll le iban
+    atrasados. El pulso es un `ResizeObserver`, porque Safari baja
+    `requestAnimationFrame` a 30 por segundo en un iframe de otro dominio sin tocar.
+  - `--aire-t/r/b/l` = lo que tapan la barra, Capas, la pastilla y el riel
+    con su panel, para alcanzar
+    siempre todas las orillas.
+  - Safari: las posiciones se calculan con `offset*` + `scrollTo`
+    (`getBoundingClientRect` llega atrasado tras un scroll) y la hoja se repinta al
+    soltar un elemento.
 - El dock y las barras se centran en el espacio que queda:
   `left = padL + (100% − padL − padR) / 2`.
 
 ### Zoom
 
-- `zoomMode` ∈ { 0.8, 1, `'fit'` }; el botón del dock los rota (80 % → 100 %
-  → Ajustar). Mínimo 0.5.
-- Valor inicial: 0.8, o `'fit'` si a 80 % la tarjeta no cabe entre header y
-  dock (`(innerHeight − 60 − 150) / 780 < 0.8`: iPad horizontal, laptops
-  chicas).
+- Ya no hay botón de zoom: la pieza siempre se ajusta a la pantalla
+  (`fitScale`), en la invitación y en side events / Pop. Para ver de cerca,
+  **Acercar** (solo la invitación).
+- Si centrada quedaría debajo de Capas (iPad vertical), `padR` le deja su lugar.
 - `fitScale = clamp(0.5, min((vw − padL − padR) / 410, (vh − 210) / 780), 1)`.
 - En "Ver en vivo" con iPad o Mac el zoom nunca pasa de lo que cabe
   (`liveFit`, con 40 px de aire horizontal y 20 vertical); el iPad usa el
   mismo zoom de pie y acostado para que al girar no cambie de tamaño.
-- Con Capas escondido (pantalla angosta) el zoom elegido tampoco puede pasar
-  de `fitScale`.
 - El escalado es `transform: scale(zoom)` sobre `.canvasScale` con origen al
   centro; la variable `--canvas-zoom` queda disponible para elementos que no
   deban escalar (la columna de módulos del celular usa su inverso).
@@ -342,6 +373,15 @@ de `ToolPanels.module.css`, acento del editor `#16323A`). Escribe en `generals`.
    elegida siempre se ve aunque no esté entre las primeras); "Ver todas" /
    "Ver menos" en el mismo lugar. El nombre de la elegida junto al título.
    Escribe `generals.texture`.
+4. **Espacio entre módulos** (no sale en PDF) — slider 0–160 px, normal = 44
+   (`generals.module_gap`, null = normal). La pieza lo aplica como margen de cada
+   bloque (en línea, `margenDe` en `Invitation.tsx`), no como padding: la caja del bloque no cambia y sus
+   elementos sueltos no se mueven. Con separador, el espacio va arriba y abajo de él;
+   "+ Separador" flota sin ocupar lugar: el espacio se ve como lo verá el invitado.
+
+En **Ver en vivo** el panel Diseño sigue activo (`enVivo: true` en su herramienta;
+las demás se apagan) y sus cambios se ven al momento en la pieza real.
+
 4. **Dock y secciones** — solo en una invitación en PDF (escritorio): la fila
    "Personalización avanzada" que abre el modo avanzado (ver
    `docs/invitacion-pdf.md`). Abierto, el panel enseña solo esa personalización.
@@ -390,7 +430,11 @@ nada (salvo en modo "ícono del momento").
 
 Ideas de i attend por sección (catálogo `panel = 'photos'`).
 
-- Banner "Estás en **Sección** · te mostramos ideas para esta sección".
+- Banner "Estás en **Sección** · toca una foto para usarla ahí o arrástrala para
+  agregarla como sticker" (en el celular, sin arrastre, el texto de siempre).
+- **Arrastrar una foto a la pieza la agrega como sticker** donde se suelta (w 40),
+  también en Acercar y en los Pops. No en el celular ni en un side event de boda
+  (`arrastrable`).
 - Chips fijos arriba, uno por categoría raíz; al abrir (o al cambiar de
   sección) se preselecciona la que tenga `section_key` = sección elegida; si
   no, la primera.
@@ -587,8 +631,29 @@ cambia `invitation.decorations[section][id]` directo (`patchItem`).
   rectángulo, 0–200).
 - Textos: **tipografía** ("Del tema" o una fuente).
 - **Voltear** (horizontal / vertical, `flipX` / `flipY`) y **Transparencia**.
-- Bloquear, duplicar, eliminar y el menú Capas van en la pastilla **sobre** el
-  elemento, en la pieza (§10).
+- **Capas** (Al frente · Subir · Bajar · Detrás del contenido; `Editor/moverCapa.js`).
+- **Recortar** (solo fotos / stickers de la invitación, sin candado; `onRecortar`):
+  cambia la barra por `RecorteBar.jsx` (proporciones en un menú: Original · 1:1 · 4:5 · 3:4 · 9:16 · 4:3 ·
+  16:9, zoom 100–500 %, quitar el recorte, Listo). En la pieza el marco se queda y
+  la foto se mueve adentro (arrastrar; rueda o dos dedos = zoom); los lados del
+  marco lo estiran sin mover la foto, sin salirse de ella. Entra también con doble
+  clic; Listo, Esc, Enter o elegir otra cosa termina. Se guarda en el elemento:
+  `crop: { ar, z, x, y }` (sin él, la foto completa; el archivo no se toca).
+  Reglas en `modules/Editor/recorte.js` y su gemela `iattend-events
+  helpers/recorte.ts`; mensajes `HOST_RECORTE` / `REMOTE_RECORTE` (`{ id }` o null).
+  Los Pops / side events no lo tienen: ahí `crop` no se pinta.
+- **Recortar las fotos de los módulos** (no son elementos sueltos: separador, Cita,
+  fondo del bloque, dresscode, galería, momentos, destinos y portada): el botón ✂ de
+  su barra abre `EncuadreBar.jsx` (zoom 100–500 %, Restablecer, Listo). El recuadro no
+  cambia de forma: solo se acerca y se mueve la foto adentro, con los gestos en la
+  pieza (`EncuadreActivo.tsx` de events). Se guarda en `frames: { [url]: { z, x, y } }`
+  junto a la imagen. Reglas en `modules/Editor/encuadre.js` y su gemela
+  `iattend-events helpers/encuadre.tsx`; mensajes `HOST_ENCUADRE` / `REMOTE_ENCUADRE` /
+  `REMOTE_ENCUADRE_FIN`.
+- **Redondear esquinas** también en fotos / stickers de la invitación (`radius`, px a
+  390 de ancho; tope = la mitad del ancho: con 1:1 queda un círculo). Con o sin recorte.
+- **Bloquear · Duplicar · Eliminar** al final de la barra (`acciones`; ya no hay
+  pastilla sobre el elemento, salvo en los trazos dentro de Dibujar).
 
 ### 7.3 Barra de fondo del bloque (`ModuleBar`)
 
@@ -759,7 +824,8 @@ nombres de sección: `cover`, `greeting`, `family`, `quote`, `itinerary`,
 ```
 { id, kind: 'sticker' | 'icon' | 'shape' | 'text' | 'line' | 'separator',
   url | icon | src | text | variant,
-  x, y,        // centro, en % de la sección
+  x, y,        // centro, en % del ancho de la sección (con u: 'w')
+  u, anc,      // posición exacta y ancla de la portada: docs/entorno-edicion.md
   w,           // ancho en % de la sección
   ar,          // alto / ancho (formas, SVG)
   rot, opacity, flipX, flipY,
@@ -782,6 +848,11 @@ nombres de sección: `cover`, `greeting`, `family`, `quote`, `itinerary`,
   `elementFromPoint`, agrega el elemento con guía y pegado al centro, lo
   pinta al momento, lo deja elegido y regresa `REMOTE_FIELD_CHANGE
   decorations.<sección>` (lista completa) + `REMOTE_SELECT_SECTION`.
+- **Con el dedo** (iPad): hacia la pieza, o dejando presionada la tarjeta 0.3 s, se
+  arrastra; hacia arriba o abajo es el scroll del panel (`touch-action: pan-y` +
+  `refPanelArrastrable`, que cancela el scroll de Safari). Con mouse la tarjeta
+  captura el puntero, para que no se lo quede el iframe. Soltar sobre el panel o
+  Capas no agrega nada.
 - Un clic sin arrastre **no agrega**: solo llama `onTap` si existe (modo
   ícono del momento). `addLayerItem` (`HOST_LAYER_ADD`, la sección elegida o
   la que se ve) queda para **⌘V** con una imagen (en el editor o con el foco
@@ -798,10 +869,8 @@ nombres de sección: `cover`, `greeting`, `family`, `quote`, `itinerary`,
   lados (formas), girar con la manija de arriba (se pega a 0/90/180/270),
   doble clic en un texto para escribirlo, teclado (Supr / Backspace elimina,
   Escape suelta, flechas mueven; Shift = paso grande). Los elementos no se
-  recortan: pueden quedar entre dos secciones. Pastilla blanca sobre el
-  elemento: **Bloquear**, **Duplicar**, **Eliminar**, **"…" Capas** (Al
-  frente · Subir · Bajar · Detrás del contenido). La barra y sus menús se
-  recorren para no salirse por los lados.
+  recortan: pueden quedar entre dos secciones. Bloquear, duplicar, eliminar
+  y las capas van en la barra de arriba (§7).
 - Textos sueltos funcionan como stickers: **no se traducen**; con un idioma
   activo, lo que se agregue queda solo en ese idioma.
 
@@ -841,7 +910,6 @@ Pastilla blanca abajo al centro (`bottom: 20px`, 40 px de alto: botones de
 | Segmento **Editar · ● Ver en vivo** | `.segment` gris `#F5F3F2` con botones de 28 px; el activo blanco con sombra. "Ver en vivo" activo = `#16323d` + punto verde. Entrar a "en vivo" suelta la selección |
 | **Dispositivos** (iPhone · iPad · Mac) | Siempre montado; crece de 0 a su ancho (`grid-template-columns: 0fr → 1fr`, 0.35 s) al entrar a "Ver en vivo". Android queda oculto (DevicePreview lo soporta). `data-tour="devices"` |
 | **Girar** (`RotateCcwSquare`) | Solo con iPad elegido; alterna vertical / horizontal |
-| **Zoom** (`Scan` + texto) | 80 % → 100 % → Ajustar, rota. Mín. 92 px de ancho |
 | **?** (`CircleHelp`, `dockMuted`) | Relanza el tour (apaga "Ver en vivo" primero) |
 
 ---
@@ -978,7 +1046,7 @@ escritorio:
   El candado de acceso pasa al menú "⋯" del header.
 - La columna `.workspace` bloquea `user-select` y el callout de iOS en los
   controles (mantener presionado para arrastrar en Capas abría Copiar).
-- Zoom inicial en "Ajustar" cuando 80 % no cabe (iPad horizontal).
+- La pieza siempre se ajusta sola a la pantalla.
 
 Detalle conocido: en vertical la barra contextual puede quedar un poco
 debajo del panel Capas en su extremo derecho.

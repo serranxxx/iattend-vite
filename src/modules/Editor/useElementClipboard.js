@@ -75,9 +75,12 @@ export const useElementClipboard = ({ enabled = true, copy, cut, paste }) => {
 }
 
 // Copia de un elemento para pegarlo: id nuevo y, si va a la misma sección
-// de donde salió, un poco abajo a la derecha para que se vea.
+// de donde salió, un poco abajo a la derecha para que se vea. En la invitación
+// `y` se mide con el ancho de su sección (`u: 'w'`): en otra sección no
+// significa lo mismo, así que va al centro y la pieza la vuelve a medir.
 export const copiaDeElemento = (it, mismaSeccion, i = 0) => ({
     ...it,
     id: `l${Date.now().toString(36)}${i}${Math.random().toString(36).slice(2, 5)}`,
-    ...(mismaSeccion ? { x: Math.min(95, (it.x ?? 50) + 4), y: Math.min(95, (it.y ?? 50) + 4) } : {}),
+    ...(mismaSeccion ? { x: Math.min(95, (it.x ?? 50) + 4), y: it.u === 'w' ? it.y + 4 : Math.min(95, (it.y ?? 50) + 4) }
+        : it.u === 'w' ? { y: 50, u: undefined, anc: undefined } : {}),
 })

@@ -59,6 +59,16 @@ export default function ReactHost({
   // (REMOTE_DIBUJO: { cambios: { sección: lista }, tipo, id, section }).
   dibujo = null,
   completa = null,
+  // Alto de una pantalla (px) para la portada aunque el iframe mida menos: el
+  // modo Acercar del editor enseña una ventana más corta de la misma pieza.
+  pantalla = null,
+  // Modo Acercar (Editor/cercaContext.js): { z, min, max, aire, n } o null. La
+  // pieza avisa el zoom al pellizcar (REMOTE_ZOOM) y los toques fuera de la
+  // invitación (REMOTE_TABLERO).
+  cerca = null,
+  onCercaZoom,
+  onCercaFase,
+  onTablero,
   // Invitación en PDF → Diseño → Edición avanzada: en lugar de la pieza, el
   // remoto pinta el dock (o el CONFIRMAR de Lite) para usarlo con los colores
   // elegidos (iattend-events components/InvitacionPdf/MuestrarioPdf.tsx).
@@ -82,6 +92,8 @@ export default function ReactHost({
   useEffect(() => { onAlturaRef.current = onAltura; }, [onAltura]);
   const onEstiloSlotRef = useRef(onEstiloSlot);
   useEffect(() => { onEstiloSlotRef.current = onEstiloSlot; }, [onEstiloSlot]);
+  const tableroRef = useRef({});
+  useEffect(() => { tableroRef.current = { onCercaZoom, onCercaFase, onTablero }; });
   const onDibujoRef = useRef(onDibujo);
   useEffect(() => { onDibujoRef.current = onDibujo; }, [onDibujo]);
   const onSelectSectionRef = useRef(onSelectSection);
@@ -117,7 +129,7 @@ export default function ReactHost({
     if (!win) return;
 
     // hash simple para evitar re-envíos idénticos
-    const hash = JSON.stringify({ config, textureOverride, fontOverride, activeLang, editMode, selectedSection, textBar, editMovil, vistaConfirmada, plan, dibujo, completa, muestrario });
+    const hash = JSON.stringify({ config, textureOverride, fontOverride, activeLang, editMode, selectedSection, textBar, editMovil, vistaConfirmada, plan, dibujo, completa, pantalla, cerca, muestrario });
     if (hash === lastSentHashRef.current && reason !== "ready") return;
     lastSentHashRef.current = hash;
 
@@ -137,6 +149,8 @@ export default function ReactHost({
           plan,
           dibujo,
           completa,
+          pantalla,
+          cerca,
           muestrario,
           sentAt: Date.now(),
           reason,
@@ -186,6 +200,15 @@ export default function ReactHost({
       if (ev.data?.type === "REMOTE_POINTER_DOWN") {
         onPiecePointerDownRef.current?.();
       }
+      if (ev.data?.type === "REMOTE_ZOOM" && ev.data?.payload?.z) {
+        tableroRef.current.onCercaZoom?.(ev.data.payload.z);
+      }
+      if (ev.data?.type === "REMOTE_CERCA" && ev.data?.payload?.fase) {
+        tableroRef.current.onCercaFase?.(ev.data.payload.fase);
+      }
+      if (ev.data?.type === "REMOTE_TABLERO") {
+        tableroRef.current.onTablero?.();
+      }
       if (ev.data?.type === "REMOTE_CLEAR_FIELD") {
         onClearFieldRef.current?.();
       }
@@ -207,6 +230,22 @@ export default function ReactHost({
       if (ev.data?.type === "REMOTE_LAYER_SELECT") {
         window.dispatchEvent(new CustomEvent("iattend-layer-selection", { detail: ev.data.payload ?? null }));
       }
+      // Entró o salió de recortar una foto desde la pieza ({ id } o null).
+      if (ev.data?.type === "REMOTE_RECORTE") {
+        window.dispatchEvent(new CustomEvent("iattend-layer-recorte", { detail: ev.data.payload ?? null }));
+      }
+      // Encuadre de una foto (Editor/encuadre.js): gesto en la pieza → { path, src, e, inicio };
+      // ENCUADRE_FIN = Listo, Enter o tocar fuera ({ cancelar: true } = Esc).
+      if (ev.data?.type === "REMOTE_ENCUADRE") {
+        window.dispatchEvent(new CustomEvent("iattend-encuadre", { detail: ev.data.payload ?? null }));
+      }
+      if (ev.data?.type === "REMOTE_ENCUADRE_FIN") {
+        window.dispatchEvent(new CustomEvent("iattend-encuadre-fin", { detail: ev.data.payload ?? null }));
+      }
+      // ⌘S / Ctrl+S con el foco dentro de la pieza: guarda BuildPage.
+      if (ev.data?.type === "REMOTE_GUARDAR") {
+        window.dispatchEvent(new CustomEvent("iattend-guardar"));
+      }
       // ⌘C / ⌘X / ⌘V con el foco dentro de la pieza (useElementClipboard).
       if (ev.data?.type === "REMOTE_ELEMENT_KEY" && ev.data?.payload?.action) {
         window.dispatchEvent(new CustomEvent("iattend-element-key", { detail: { action: ev.data.payload.action } }));
@@ -221,6 +260,11 @@ export default function ReactHost({
       if (ev.data?.type === "REMOTE_DIBUJO" && ev.data?.payload?.cambios) {
         onDibujoRef.current?.(ev.data.payload);
       }
+      // Elementos de antes que la pieza pasó a la posición exacta al abrirse
+      // (iattend-events, SectionLayer): BuildPage los guarda en silencio.
+      if (ev.data?.type === "REMOTE_LAYERS_EXACTA" && ev.data?.payload?.section) {
+        window.dispatchEvent(new CustomEvent("iattend-layers-exacta", { detail: ev.data.payload }));
+      }
       if (ev.data?.type === "REMOTE_FIELD_CHANGE" && ev.data?.payload?.path) {
         onFieldChangeRef.current?.(ev.data.payload.path, ev.data.payload.value ?? "");
       }
@@ -232,7 +276,7 @@ export default function ReactHost({
   // 2) Re-enviar cada que cambie `config`, `textureOverride` o el idioma activo
   useEffect(() => {
     postProps("config-change");
-  }, [config, textureOverride, fontOverride, activeLang, editMode, selectedSection, textBar, editMovil, vistaConfirmada, plan, dibujo, completa, muestrario, targetOrigin]);
+  }, [config, textureOverride, fontOverride, activeLang, editMode, selectedSection, textBar, editMovil, vistaConfirmada, plan, dibujo, completa, pantalla, cerca, muestrario, targetOrigin]);
 
   // 2·) Elementos sueltos arrastrados desde los paneles del editor
   // (layerItems.js): el punto llega en px de la ventana y la pieza lo quiere
@@ -275,6 +319,12 @@ export default function ReactHost({
     // Capas: elegir un elemento suelto desde el panel ({ section, id }).
     const onPick = (e) => post("HOST_LAYER_SELECT", e.detail);
     window.addEventListener("iattend-host-layer-select", onPick);
+    // Recortar la foto elegida ({ id } o null = terminar).
+    const onRecorte = (e) => post("HOST_RECORTE", e.detail);
+    window.addEventListener("iattend-host-recorte", onRecorte);
+    // Encuadrar una foto ({ path, src } o null = terminar).
+    const onEncuadre = (e) => post("HOST_ENCUADRE", e.detail);
+    window.addEventListener("iattend-host-encuadre", onEncuadre);
     window.addEventListener("iattend-layer-hover", onHover);
     window.addEventListener("iattend-layer-drop", onDrop);
     window.addEventListener("iattend-layer-add", onAdd);
@@ -283,6 +333,8 @@ export default function ReactHost({
       window.removeEventListener("iattend-layer-drop", onDrop);
       window.removeEventListener("iattend-layer-add", onAdd);
       window.removeEventListener("iattend-host-layer-select", onPick);
+      window.removeEventListener("iattend-host-recorte", onRecorte);
+      window.removeEventListener("iattend-host-encuadre", onEncuadre);
       window.removeEventListener("iattend-host-dibujo", onTrazo);
     };
   }, [editMode, targetOrigin]);
@@ -337,7 +389,7 @@ export default function ReactHost({
       src={url}
       title="I attend Remote Component"
       className="iframe_class"
-      style={{ width: "100%", minHeight:'620px', height: '100%', pointerEvents: screens ? onHide ? 'auto' : 'none' : 'auto', border:'none'}}
+      style={{ width: "100%", minHeight: pantalla ? 0 : '620px', height: '100%', pointerEvents: screens ? onHide ? 'auto' : 'none' : 'auto', border:'none'}}
       allow="clipboard-write; clipboard-read"
     />
   );
