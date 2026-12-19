@@ -360,6 +360,42 @@ export const EditorWorkspace = ({
         return !v
     })
     const activeText = textTarget ?? (textField && !live ? 'field' : null)
+    // Texto suelto (`kind: 'text'`): la misma barra de texto, con su estilo en
+    // el elemento: `font`, `color`, `fs` (letra en % del ancho de la pieza; en
+    // la barra, px a 390), `tx` (negrita, cursiva… y alineación); la
+    // transparencia es la del elemento (ElementBar).
+    const tsElemento = selectedItem?.kind === 'text' ? (() => {
+        const it = selectedItem
+        const factor = { title: 0.16, subtitle: 0.1, body: 0.06 }[it.variant ?? 'body'] ?? 0.06
+        const fs = it.fs ?? it.w * factor
+        const fuentes = invitation?.generals?.fonts
+        const tx = it.tx ?? {}
+        return {
+            font: {
+                ...tx,
+                typeFace: it.font ?? (it.variant === 'title' ? fuentes?.titles?.typeFace ?? fuentes?.body?.typeFace : fuentes?.body?.typeFace),
+                size: Math.round(fs * 3.9),
+                color: it.color || invitation?.generals?.colors?.accent,
+                weight: tx.weight ?? (it.variant === 'title' ? 600 : it.variant === 'subtitle' ? 500 : 400),
+            },
+            setFont: (patch, opts) => {
+                const { typeFace, size, color, ...resto } = patch
+                patchItem({
+                    ...(typeFace !== undefined ? { font: typeFace } : {}),
+                    ...(size !== undefined ? { fs: size / 3.9 } : {}),
+                    ...(color !== undefined ? { color } : {}),
+                    ...(Object.keys(resto).length ? { tx: { ...(it.tx ?? {}), ...resto } } : {}),
+                }, opts)
+            },
+            align: tx.align ?? 'center',
+            setAlign: (align) => patchItem({ tx: { ...(it.tx ?? {}), align } }),
+            maxSize: 120,
+            minSize: 8,
+            showSize: true,
+            showColor: true,
+            sinOpacidad: true,
+        }
+    })() : null
     const ts = textStyleFor({ target: activeText, field: textField, locked: textLocked, invitation, setInvitation, setSaved })
 
     // Fondo de un bloque: la barra de fondo sale al elegir el bloque en la
@@ -775,6 +811,18 @@ export const EditorWorkspace = ({
             onFotoFigura={elementoConBarra.kind === 'figura' ? () => mediaSider.open({ invitationID, persistente: true, handleImage: (url) => url && ponerFotoFigura(url) }) : null}
             onEncuadrarFigura={elementoConBarra.kind === 'figura' ? encuadrarFigura : null}
             onAjuste={soltarPersistente}
+            prefijo={tsElemento && elementoConBarra.id === selectedItem?.id ? (
+                <TextBar
+                    embebida
+                    target="element"
+                    ts={tsElemento}
+                    invitation={invitation}
+                    setInvitation={setInvitation}
+                    setSaved={setSaved}
+                    onPickColor={() => pickColor('color')}
+                    colorOpen={Boolean(colorPop) && colorField === 'color'}
+                />
+            ) : null}
         />
         ) : ts ? (
         <TextBar

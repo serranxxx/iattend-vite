@@ -164,7 +164,7 @@ const CuadroPuntos = () => (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeDasharray="0.1 4.2" aria-hidden><rect x="4" y="4" width="16" height="16" rx="3" /></svg>
 )
 
-export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCapa = null, puedeCapa = null, acciones: deLaPieza = null, onRecortar = null, conFundir = false, onFotoFigura = null, onEncuadrarFigura = null, onAjuste = null, group = null, pieceWidth = 390, soloAcciones = false, popExterno = null, openExterno = null }) => {
+export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCapa = null, puedeCapa = null, acciones: deLaPieza = null, onRecortar = null, conFundir = false, onFotoFigura = null, onEncuadrarFigura = null, onAjuste = null, group = null, pieceWidth = 390, soloAcciones = false, popExterno = null, openExterno = null, prefijo = null }) => {
     const { t } = useTranslation()
     const { fonts: activeFonts } = useFonts()
     const fontOptions = activeFonts.length ? activeFonts : fallbackFonts
@@ -451,6 +451,9 @@ export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCa
     return (
         <div ref={barraRef} className={styles.bar} data-edit-keep data-text-bar>
             {multi && <span className={styles.barCount}>{t('side_events.stickers_selected', { n: group.count })}</span>}
+            {/* Texto suelto: la barra de texto completa va primero (prefijo). */}
+            {prefijo}
+            {prefijo && <span className={styles.divider} />}
             {/* Botón con link (PDF): texto y link, fondo, texto, borde y estilo. */}
             {isBoton && (
                 <>
@@ -518,7 +521,7 @@ export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCa
                 </>
             )}
 
-            {item.kind && item.kind !== 'sticker' && !isBoton && !multi && (
+            {item.kind && item.kind !== 'sticker' && !isBoton && !multi && !(prefijo && item.kind === 'text') && (
                 <button
                     type="button"
                     className={styles.swatchBtn}
@@ -637,7 +640,7 @@ export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCa
                 </button>
             ))}
 
-            {item.kind === 'text' && !multi && (
+            {item.kind === 'text' && !multi && !prefijo && (
                 <Select
                     className={styles.font}
                     size="small"
@@ -652,7 +655,7 @@ export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCa
                 />
             )}
 
-            {item.kind && item.kind !== 'sticker' && !multi && <span className={styles.divider} />}
+            {item.kind && item.kind !== 'sticker' && !multi && !prefijo && <span className={styles.divider} />}
 
             {onRecortar && !item.locked && (
                 <>
