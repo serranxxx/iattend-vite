@@ -304,7 +304,7 @@ export const huecoFigura = (it) => {
 // feDiffuseLighting / feSpecularLighting iluminan desde arriba a la izquierda.
 // Así cada borde tiene su bisel (luz arriba-izq., sombra abajo-der.) y el
 // la textura (variable de la app) va encima, como antes.
-const MATERIAL = {
+export const MATERIAL = {
     // edge = ancho del bisel; alto = cuánto sube; grano = relieve de la fibra; spec = brillo
     carton: { edge: 3.2, alto: 3.4, grano: 0.07, frec: 0.85, spec: 0.45, exp: 30 },
     papel: { edge: 1.8, alto: 2.2, grano: 0.11, frec: 1.05, spec: 0.12, exp: 20 },
@@ -314,7 +314,7 @@ const ELEV = 50
 const K_LUZ = n(100 / Math.sin((ELEV * Math.PI) / 180)) / 100
 
 // Relieve: `azimut` 225 = luz de arriba a la izquierda; 45 = hundido.
-function filtroRelieve(id, m, t, { grano = true, azimut = 225, escala = 1, fuerza = 1 } = {}) {
+export function filtroRelieve(id, m, t, { grano = true, azimut = 225, escala = 1, fuerza = 1 } = {}) {
     const alto = n(m.alto * (0.3 + 1.4 * t) * fuerza * 100) / 100
     const altura = grano
         ? `<feTurbulence type="fractalNoise" baseFrequency="${n(m.frec * escala * 100) / 100}" numOctaves="3" seed="4" result="g"/><feComposite in="b" in2="g" operator="arithmetic" k2="0.85" k3="${m.grano}" result="h"/>`
@@ -330,7 +330,7 @@ function filtroRelieve(id, m, t, { grano = true, azimut = 225, escala = 1, fuerz
 }
 
 // Sombra en dos capas: la de contacto (corta y oscura) y la de ambiente (larga y suave).
-function filtroSombra(id, s, escala = 1) {
+export function filtroSombra(id, s, escala = 1) {
     const e = (v) => n(v / escala)
     return `<filter id="${id}" x="-30%" y="-30%" width="160%" height="175%" color-interpolation-filters="sRGB">`
         + `<feGaussianBlur in="SourceAlpha" stdDeviation="${e(0.8 + 1.4 * s)}"/><feOffset dy="${e(0.8 + 1.8 * s)}" result="a"/>`
@@ -341,10 +341,10 @@ function filtroSombra(id, s, escala = 1) {
 }
 
 // Luz general: claro suave arriba-izq. y caída abajo-der. (no un brillo de plástico).
-const gradLuz = (id, t) => `<radialGradient id="${id}" cx="0.22" cy="0.12" r="1.15"><stop offset="0" stop-color="#fff" stop-opacity="${n(16 * t) / 100}"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${n(26 * t) / 100}"/></radialGradient>`
+export const gradLuz = (id, t) => `<radialGradient id="${id}" cx="0.22" cy="0.12" r="1.15"><stop offset="0" stop-color="#fff" stop-opacity="${n(16 * t) / 100}"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${n(26 * t) / 100}"/></radialGradient>`
 
 // Lacre: cera con su sombra, borde abultado brillante y centro hundido por el sello.
-function lacreSvg(k, color, a, { tono, sombra, tx }, x = 0, y = 0, escala = 1) {
+export function lacreSvg(k, color, a, { tono, sombra, tx }, x = 0, y = 0, escala = 1) {
     const m = MATERIAL.lacre
     const t = tono / 100
     const s = sombra / 100
