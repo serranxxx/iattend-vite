@@ -164,7 +164,7 @@ const CuadroPuntos = () => (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeDasharray="0.1 4.2" aria-hidden><rect x="4" y="4" width="16" height="16" rx="3" /></svg>
 )
 
-export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCapa = null, puedeCapa = null, acciones: deLaPieza = null, onRecortar = null, conFundir = false, onFotoFigura = null, onAjuste = null, group = null, pieceWidth = 390, soloAcciones = false, popExterno = null, openExterno = null }) => {
+export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCapa = null, puedeCapa = null, acciones: deLaPieza = null, onRecortar = null, conFundir = false, onFotoFigura = null, onEncuadrarFigura = null, onAjuste = null, group = null, pieceWidth = 390, soloAcciones = false, popExterno = null, openExterno = null }) => {
     const { t } = useTranslation()
     const { fonts: activeFonts } = useFonts()
     const fontOptions = activeFonts.length ? activeFonts : fallbackFonts
@@ -552,17 +552,11 @@ export const ElementBar = ({ item, accent, onPatch, onPickColor, colorOpen, onCa
                     <Btn tip={t(item.foto ? 'figuras.cambiar_foto' : 'figuras.poner_foto')} variante={styles.miniatura} onClick={() => onFotoFigura?.()}>
                         {item.foto ? <img className={styles.miniaturaFoto} src={item.foto} alt="" /> : <ImageIcon size={18} />}
                     </Btn>
-                    {item.foto && pop('encuadre', (
-                        <div className={styles.miniColumna}>
-                            <div className={styles.miniFila}><Mini etiqueta={t('build_editor.crop_zoom_corto')} valor={`${Math.round((item.frame?.z ?? 1) * 100)}%`} value={item.frame?.z ?? 1} min={1} max={4} step={0.05} onChange={(v, o) => onPatch({ frame: { x: 50, y: 50, ...(item.frame ?? {}), z: v } }, o)} /></div>
-                            <div className={styles.miniFila}><Mini etiqueta={t('figuras.horizontal')} valor={`${Math.round(item.frame?.x ?? 50)}%`} value={item.frame?.x ?? 50} min={0} max={100} onChange={(v, o) => onPatch({ frame: { z: 1, y: 50, ...(item.frame ?? {}), x: v } }, o)} /></div>
-                            <div className={styles.miniFila}><Mini etiqueta={t('figuras.vertical')} valor={`${Math.round(item.frame?.y ?? 50)}%`} value={item.frame?.y ?? 50} min={0} max={100} onChange={(v, o) => onPatch({ frame: { z: 1, x: 50, ...(item.frame ?? {}), y: v } }, o)} /></div>
-                        </div>
-                    ), (
-                        <Btn tip={t('build_editor.frame_crop')} data-on={open === 'encuadre' || undefined}>
+                    {item.foto && onEncuadrarFigura && (
+                        <Btn tip={t('build_editor.frame_crop')} onClick={() => { setOpen(null); onEncuadrarFigura() }}>
                             <Crop size={18} />
                         </Btn>
-                    ))}
+                    )}
                 </>
             )}
 

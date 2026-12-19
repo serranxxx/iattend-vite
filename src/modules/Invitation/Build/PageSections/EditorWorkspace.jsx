@@ -151,6 +151,44 @@ export const EditorWorkspace = ({
         }), opts)
         setSaved(false)
     }
+    // Foto de una figura: se guarda con su proporción (`fotoAr`), que hace
+    // exacto el encuadre; el recorte es el mismo de las demás fotos
+    // (EncuadreBar + gestos en la pieza) en `decorations.<sección>.<i>.frames`.
+    const proporcionDe = (url) => new Promise((ok) => {
+        const im = new Image()
+        im.onload = () => ok(im.naturalWidth ? Math.round((im.naturalHeight / im.naturalWidth) * 10000) / 10000 : null)
+        im.onerror = () => ok(null)
+        im.src = url
+    })
+    const patchElemento = (section, id, patch, opts) => {
+        setInvitation((prev) => ({
+            ...prev,
+            decorations: { ...(prev.decorations ?? {}), [section]: (prev.decorations?.[section] ?? []).map((it) => (it.id === id ? { ...it, ...patch } : it)) },
+        }), opts)
+        setSaved(false)
+    }
+    const ponerFotoFigura = async (url) => {
+        if (!selectedLayer) return
+        const { section, id } = selectedLayer
+        patchElemento(section, id, { foto: url, frame: null, fotoAr: null })
+        const ar = await proporcionDe(url)
+        if (ar) setInvitation((prev) => ({
+            ...prev,
+            decorations: { ...(prev.decorations ?? {}), [section]: (prev.decorations?.[section] ?? []).map((it) => (it.id === id && it.foto === url ? { ...it, fotoAr: ar } : it)) },
+        }), { snapshot: false })
+    }
+    const encuadrarFigura = async () => {
+        if (!selectedLayer || !selectedItem?.foto) return
+        const { section, id } = selectedLayer
+        const i = (invitation?.decorations?.[section] ?? []).findIndex((it) => it.id === id)
+        if (i < 0) return
+        const src = selectedItem.foto
+        if (!selectedItem.fotoAr) {
+            const ar = await proporcionDe(src)
+            if (ar) patchElemento(section, id, { fotoAr: ar }, { snapshot: false })
+        }
+        encuadrar({ path: `decorations.${section}.${i}.frames`, src })
+    }
     // Capas del elemento elegido (al frente, subir, bajar, detrás).
     const listaElegida = invitation?.decorations?.[selectedLayer?.section] ?? []
     const puedeCapa = (a) => moverCapa(listaElegida, selectedLayer?.id, a) !== listaElegida
@@ -734,7 +772,8 @@ export const EditorWorkspace = ({
             acciones={accionesElemento}
             onRecortar={elementoConBarra.kind === 'sticker' ? () => recortar(elementoConBarra.id) : null}
             conFundir={elementoConBarra.kind === 'sticker' || elementoConBarra.kind === 'figura' || (elementoConBarra.kind === 'icon' && Boolean(elementoConBarra.vector))}
-            onFotoFigura={elementoConBarra.kind === 'figura' ? () => mediaSider.open({ invitationID, persistente: true, handleImage: (url) => url && patchItem({ foto: url, frame: null }) }) : null}
+            onFotoFigura={elementoConBarra.kind === 'figura' ? () => mediaSider.open({ invitationID, persistente: true, handleImage: (url) => url && ponerFotoFigura(url) }) : null}
+            onEncuadrarFigura={elementoConBarra.kind === 'figura' ? encuadrarFigura : null}
             onAjuste={soltarPersistente}
         />
         ) : ts ? (

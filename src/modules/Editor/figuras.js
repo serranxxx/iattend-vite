@@ -3,7 +3,7 @@
 // tres con foto) con color, línea, tono, sombra, líneas grabadas y textura.
 // Son elementos sueltos `kind: 'figura'` de decorations.<sección>:
 //   { fig, color, line, tono (0–100), sombra (0–100), lineas, textura,
-//     foto?, frame? { z, x, y }, sello?, colorSello? } + x / y / w / ar de siempre.
+//     foto?, fotoAr?, frames? { [foto]: { z, x, y } }, sello?, colorSello? } + x / y / w / ar de siempre.
 // `figuraSvg(item, { uid, edicion })` arma el <svg> como texto. ESTE ARCHIVO ES
 // IDÉNTICO en iattend-vite (src/modules/Editor/figuras.js) y en iattend-events
 // (src/helpers/figuras.js): si cambia uno, copiar al otro.
@@ -271,14 +271,32 @@ function texturaDe(it, p) {
     }
 }
 
-// Encuadre de la foto (zoom y punto, como el Recortar de la barra de imagen).
-const rectFoto = (h, frame) => {
+// Encuadre de la foto: el mismo de las demás fotos de la invitación
+// (Editor/encuadre.js): `frames[foto] = { z, x, y }` = cubrir el hueco, por z,
+// y x / y = qué parte de lo que sobra queda fuera. `fotoAr` (alto / ancho de la
+// foto) hace la cuenta exacta; sin él (las de antes) se aproxima. `frame` es el
+// formato viejo (sliders), que se sigue leyendo.
+export const encuadreFigura = (it) => (it?.foto && it?.frames?.[it.foto]) || it?.frame || null
+const rectFoto = (h, frame, ar) => {
     const z = lim(frame?.z ?? 1, 1, 5)
     const fx = lim(frame?.x ?? 50, 0, 100) / 100
     const fy = lim(frame?.y ?? 50, 0, 100) / 100
-    const w = h.w * z
-    const hh = h.h * z
-    return { x: h.x - (w - h.w) * fx, y: h.y - (hh - h.h) * fy, w, h: hh }
+    const w = (ar > 0 ? Math.max(h.w, h.h / ar) : h.w) * z
+    const hh = ar > 0 ? w * ar : h.h * z
+    return { x: h.x - (w - h.w) * fx, y: h.y - (hh - h.h) * fy, w, h: hh, exacta: ar > 0 }
+}
+
+// El hueco de la foto en % de la caja del elemento (para el recuadro del
+// encuadre en la pieza: `data-encuadre`), ya volteado. null = sin hueco.
+export const huecoFigura = (it) => {
+    const f = figuraDe(it?.fig)
+    const h = geometria(f.id).foto
+    if (!h) return null
+    const x = it?.flipX === true ? f.W - h.x - h.w : h.x
+    const y = it?.flipY === true ? f.H - h.y - h.h : h.y
+    const TW = f.W + 2 * M
+    const TH = f.H + 2 * M
+    return { left: ((x + M) / TW) * 100, top: ((y + M) / TH) * 100, width: (h.w / TW) * 100, height: (h.h / TH) * 100 }
 }
 
 // ── Luz y materia (versión "realista", 19 dic 2026) ──
@@ -406,7 +424,7 @@ export const figuraSvg = (it, { uid = 'f', edicion = false, etiqueta } = {}) => 
         // El hueco volteado (la foto en sí no se voltea).
         const h = { ...g.foto, x: espejo.x ? W - g.foto.x - g.foto.w : g.foto.x, y: espejo.y ? H - g.foto.y - g.foto.h : g.foto.y }
         const img = it?.foto
-            ? (() => { const r = rectFoto(h, it.frame); return `<image href="${esc(it.foto)}" x="${n(r.x)}" y="${n(r.y)}" width="${n(r.w)}" height="${n(r.h)}" preserveAspectRatio="xMidYMid slice"/>` })()
+            ? (() => { const r = rectFoto(h, encuadreFigura(it), Number(it.fotoAr)); return `<image href="${esc(it.foto)}" x="${n(r.x)}" y="${n(r.y)}" width="${n(r.w)}" height="${n(r.h)}" preserveAspectRatio="${r.exacta ? 'none' : 'xMidYMid slice'}"/>` })()
             : `<rect x="${h.x}" y="${h.y}" width="${h.w}" height="${h.h}" fill="#D9D0BF"/>`
         return `<g clip-path="url(#${k}-foto)">${img}</g>`
             + (!it?.foto && edicion ? `<text x="${n(h.x + h.w / 2)}" y="${n(f.id === 'sobreAbierto' ? (espejo.y ? H - 300 : 300) : h.y + h.h / 2)}" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="30" fill="#6E6553">Foto</text>` : '')
