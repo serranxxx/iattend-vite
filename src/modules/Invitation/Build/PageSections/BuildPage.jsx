@@ -89,7 +89,8 @@ const extractTextFields = (inv) => {
         desd: inv.destinations?.description,
         desc: inv.destinations?.cards?.map(c => [c.name, c.description, c.address]),
         nt: inv.notices?.title,
-        ni: inv.notices?.notices?.map(n => [n.title, n.description]),
+        // Los avisos son textos sueltos; los de antes pueden traer null.
+        ni: inv.notices?.notices?.map(n => (n && typeof n === 'object' ? [n.title, n.description] : n ?? null)),
     })
 }
 
@@ -165,11 +166,14 @@ const mergeSourceIntoTranslation = (translationContent, newSource) => {
         if (t.notices.title !== undefined) result.notices.title = t.notices.title
         if (t.notices.guide_label !== undefined) result.notices.guide_label = t.notices.guide_label
         if (result.notices.notices && result.notices.notices.length === t.notices.notices?.length) {
-            result.notices.notices = result.notices.notices.map((n, i) => ({
-                ...n,
-                title: t.notices.notices[i]?.title ?? n.title,
-                description: t.notices.notices[i]?.description ?? n.description,
-            }))
+            // Cada aviso es un texto (los de antes, un objeto o null).
+            result.notices.notices = result.notices.notices.map((n, i) => {
+                const tn = t.notices.notices[i]
+                if (n && typeof n === 'object') {
+                    return { ...n, title: tn?.title ?? n.title, description: tn?.description ?? n.description }
+                }
+                return typeof tn === 'string' ? tn : n
+            })
         }
     }
     return result
