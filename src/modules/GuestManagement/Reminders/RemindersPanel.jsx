@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
 import { useTranslation } from 'react-i18next'
+import { TimePicker } from 'antd'
 import { AlertTriangle, Bell, Check, Loader2, Plus, Search, X } from 'lucide-react'
 import { supabase } from '../../../lib/supabase'
 import { supabaseAuthHeaders } from '../../../lib/authHeaders'
@@ -15,6 +16,10 @@ import {
     resolveParams,
     ruleValues,
     templateBlockReason,
+    templateInputs,
+    usesTables,
+    guestMissingReason,
+    formatTime12,
 } from './reminderVariables'
 import { WhatsappBubble } from './WhatsappBubble'
 import { DeadlineDialog } from './DeadlineDialog'
@@ -103,7 +108,9 @@ export const RemindersPanel = ({
     // Imagen del encabezado: si la del link (o, sin ella, la portada) es un
     // video, va su primer cuadro como JPG (Meta no acepta video ahí).
     const imagenLink = useImagenEncabezado(urlImage, invitation?.cover?.image?.prod, sideEventId ? `flash-${sideEventId}` : invitationId)
-    const eventCtx = { invitation, name, rsvpDeadline, eventDate, urlImage: imagenLink, eventTitle, guestPath }
+    // Hora de la cena (plantilla de mesa): la elige el organizador al enviar.
+    const [dinnerTime, setDinnerTime] = useState(null)
+    const eventCtx = { invitation, name, rsvpDeadline, eventDate, urlImage: imagenLink, eventTitle, guestPath, tables, dinnerTime: formatTime12(dinnerTime) }
     // Un Pop no tiene mesas, etiquetas, lado ni prioridad.
     const segmentos = sideEventId ? SEGMENTS.filter((s) => s !== 'sinMesa') : SEGMENTS
     const camposRegla = sideEventId ? RULE_FIELDS.filter((f) => f === 'state' || f === 'read') : RULE_FIELDS
@@ -118,12 +125,15 @@ export const RemindersPanel = ({
             .then(({ data, error }) => {
                 if (!alive) return
                 if (error) console.error('Error al cargar recordatorios:', error)
-                setTemplates(data ?? [])
+                // Un Pop no tiene mesas: fuera las plantillas que piden la mesa.
+                setTemplates((data ?? []).filter((tp) => !(sideEventId && usesTables(tp))))
             })
         return () => { alive = false }
     }, [])
 
     const template = useMemo(() => templates?.find((tp) => tp.id === tplId) ?? null, [templates, tplId])
+    const inputs = templateInputs(template)
+    const faltaInput = inputs.includes('dinner_time') && !dinnerTime
 
     // Quién ya recibió este mismo recordatorio hace poco: no se puede repetir.
     useEffect(() => {
@@ -231,13 +241,19 @@ export const RemindersPanel = ({
     const blockOf = (g) => {
         if (!isValidPhone(g.phone_number)) return 'phone'
         if (recent.has(Number(g.id))) return 'recent'
-        if (template && !resolveParams(template, { ...eventCtx, guest: g })) return 'data'
+        if (template) {
+            const ctx = { ...eventCtx, guest: g }
+            const propio = guestMissingReason(template, ctx)
+            if (propio) return propio
+            // Lo que se pide al enviar (hora de la cena) no bloquea a nadie.
+            if (!faltaInput && !resolveParams(template, ctx)) return 'data'
+        }
         return null
     }
 
     const selected = useMemo(
         () => audience.filter((g) => !blockOf(g) && !excluded.has(g.id)),
-        [audience, excluded, recent, template, invitation, name, rsvpDeadline, eventDate, urlImage]
+        [audience, excluded, recent, template, invitation, name, rsvpDeadline, eventDate, urlImage, tables, dinnerTime]
     )
     const invalidCount = audience.filter((g) => blockOf(g) === 'phone').length
     const people = selected.reduce((sum, g) => sum + 1 + (companionsOf.get(Number(g.id)) ?? 0), 0)
@@ -299,7 +315,7 @@ export const RemindersPanel = ({
     }
 
     // ── Envío ────────────────────────────────────────────────────────────
-    const canSend = Boolean(template) && selected.length > 0 && isPro && !bloqueoPlus && !sending
+    const canSend = Boolean(template) && selected.length > 0 && !faltaInput && isPro && !bloqueoPlus && !sending
 
     const send = async () => {
         if (!canSend) return
@@ -324,6 +340,8 @@ export const RemindersPanel = ({
         ? t('reminders.cta_pick_template')
         : selected.length === 0
             ? t('reminders.cta_pick_recipients')
+            : faltaInput
+                ? t('reminders.cta_pick_dinner_time')
             : bloqueoPlus
                 ? t('pops_app.go_plus', { price: PRECIO_PLUS })
                 : !isPro
@@ -503,6 +521,25 @@ export const RemindersPanel = ({
                                         </button>
                                     )
                                 })}
+                            </div>
+                        )}
+
+                        {template && inputs.includes('dinner_time') && (
+                            <div className={styles.inputRow}>
+                                <div className={styles.requestTexts}>
+                                    <span className={styles.requestTitle}>{t('reminders.dinner_time_title')}</span>
+                                    <span className={styles.requestText}>{t('reminders.dinner_time_text')}</span>
+                                </div>
+                                <TimePicker
+                                    value={dinnerTime}
+                                    onChange={setDinnerTime}
+                                    use12Hours
+                                    format="h:mm a"
+                                    minuteStep={5}
+                                    needConfirm={false}
+                                    placeholder={t('reminders.dinner_time_placeholder')}
+                                    className={styles.timePicker}
+                                />
                             </div>
                         )}
 

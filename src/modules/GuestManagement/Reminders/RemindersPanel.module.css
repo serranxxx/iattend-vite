@@ -1001,3 +1001,21 @@
 .bannerInsignia > span {
     color: #FF5FA8;
 }
+
+/* Dato que se pide al enviar (hora de la cena de la plantilla de mesa). */
+.inputRow {
+    border: 1px solid #E6E1F0;
+    background: #F7F4FB;
+    border-radius: 18px;
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.timePicker {
+    min-width: 140px;
+    border-radius: 12px;
+}

@@ -183,6 +183,8 @@ invitado es la URL aprobada en Meta.
 | `rsvp_deadline` | Fecha límite para confirmar (`invitations.rsvp_deadline`) | 15 de agosto de 2026 |
 | `invitation_path` | Magic link del invitado sin dominio, para el botón: `{label}/{name}?password={password}` | boda/ale-y-santiago?password=K7Q2 |
 | `link_image` | Solo encabezado de imagen: `invitations.url_image` (imagen del link, se cambia desde el header) o, si no hay, la portada. Tiene que ser `https://` y nunca un video: con portada de video va su **primer cuadro** (ver abajo) | — |
+| `table_number` | Número de la mesa del invitado (`tables.number` de su `guests.table`). Sale solo; un invitado sin mesa sale como "Sin mesa" y no lo recibe. Las plantillas con este dato no salen en un Pop | `12` |
+| `dinner_time` | Hora de la cena: el organizador la elige al enviar (selector de hora bajo el banco), va como `8:30 pm` | `8:30 pm` |
 
 Si a la invitación le falta un dato del evento (p. ej. no tiene fecha límite), el
 recordatorio aparece deshabilitado en el banco con el motivo. Si le falta a un

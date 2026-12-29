@@ -36,6 +36,27 @@ export const REMINDER_VARIABLES = {
         missing: 'reminders.missing_deadline',
         resolve: ({ rsvpDeadline }) => (rsvpDeadline ? formatAbsoluteDateEs(rsvpDeadline) : ''),
     },
+    // Número de la mesa del invitado (tables.number, no su id ni su nombre).
+    // Sale solo de cada invitado: sin mesa, ese invitado no lo recibe.
+    table_number: {
+        label: 'Número de mesa del invitado',
+        example: '12',
+        perGuest: true,
+        missingGuest: 'table',
+        resolve: ({ guest, tables }) => {
+            if (guest?.table === null || guest?.table === undefined) return ''
+            const mesa = (tables ?? []).find((tb) => String(tb.id) === String(guest.table))
+            return mesa?.number !== null && mesa?.number !== undefined ? String(mesa.number).trim() : ''
+        },
+    },
+    // Hora de la cena: la elige el organizador al mandar el recordatorio
+    // (RemindersPanel pinta un selector de hora). Va como "8:30 pm".
+    dinner_time: {
+        label: 'Hora de la cena (la elige el organizador al enviar)',
+        example: '8:30 pm',
+        input: 'time',
+        resolve: ({ dinnerTime }) => dinnerTime || '',
+    },
     // El magic link del invitado sin el dominio: el botón de la plantilla en
     // Meta es https://www.iattend.events/{{1}} (mismo link que "Copiar link").
     invitation_path: {
@@ -82,9 +103,37 @@ export const templateBlockReason = (template, ctx) => {
     const keys = [...(template?.body_variables ?? []), template?.button_variable, template?.header_image_variable].filter(Boolean)
     for (const key of keys) {
         if (key === 'guest_name' || key === 'invitation_path') continue
+        // Dato de cada invitado o que se pide al enviar: no bloquea la plantilla.
+        if (REMINDER_VARIABLES[key]?.perGuest || REMINDER_VARIABLES[key]?.input) continue
         if (!resolveOne(key, ctx)) return REMINDER_VARIABLES[key]?.missing ?? 'reminders.missing_event_data'
     }
     return null
+}
+
+const llavesDe = (template) => [...(template?.body_variables ?? []), template?.button_variable].filter(Boolean)
+
+// Datos que el organizador escribe al enviar (p. ej. la hora de la cena).
+export const templateInputs = (template) => [...new Set(llavesDe(template).filter((key) => REMINDER_VARIABLES[key]?.input))]
+
+// La plantilla usa la mesa del invitado (no aplica en un Pop, que no tiene mesas).
+export const usesTables = (template) => llavesDe(template).some((key) => key === 'table_number')
+
+// Motivo propio de un invitado al que le falta un dato suyo (p. ej. 'table').
+export const guestMissingReason = (template, ctx) => {
+    for (const key of llavesDe(template)) {
+        const v = REMINDER_VARIABLES[key]
+        if (v?.missingGuest && !resolveOne(key, ctx)) return v.missingGuest
+    }
+    return null
+}
+
+// "20:30" o un dayjs → "8:30 pm" (sin "p. m.": la plantilla ya lleva punto).
+export const formatTime12 = (value) => {
+    if (!value) return ''
+    const h = typeof value.hour === 'function' ? value.hour() : Number(String(value).split(':')[0])
+    const m = typeof value.minute === 'function' ? value.minute() : Number(String(value).split(':')[1])
+    if (!Number.isFinite(h) || !Number.isFinite(m)) return ''
+    return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`
 }
 
 // Parámetros de la plantilla para un invitado. `null` si falta alguno.
